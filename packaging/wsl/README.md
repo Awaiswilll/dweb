@@ -4,59 +4,42 @@
 
 ## Requirements
 
-- Windows 10/11 with WSL2 installed
-- 1GB+ free disk space
-- 2GB+ RAM recommended
-- Internet connection (for first-time setup)
+- Windows 11, or Windows 10 22H2+
+- **WSL 2.4.4+** (`wsl --update`) for the `.wsl` install path
+- 1 GB+ free disk space, 2 GB+ RAM recommended
+- Internet connection for first-time setup
 
-## Quick Start (Windows)
+## Install (recommended — `.wsl`)
 
-### Method 1: PowerShell Script (Recommended)
+Download `dweb.wsl` from the [latest GitHub Release](https://github.com/Awaiswilll/dweb/releases/latest), then in PowerShell:
 
 ```powershell
-# Download and run the import script
-curl -O https://github.com/Awaiswilll/dweb/releases/latest/download/import-dweb-wsl.ps1
-.\import-dweb-wsl.ps1
+wsl --update
+wsl --install --from-file .\dweb.wsl
+wsl -d dweb
 ```
 
-### Method 2: Manual Import
+Open **http://localhost:49737** in your Windows browser.
+
+You can also double-click `dweb.wsl` in File Explorer. The distro is registered as `dweb` with a Windows Terminal profile and Start-menu shortcut automatically.
+
+### Useful commands
 
 ```powershell
-# Download the tarball
+wsl -d dweb                       # shell
+wsl -d dweb -e dweb-start         # start dweb server
+wsl -d dweb -e dweb-status        # health check
+wsl --unregister dweb             # remove the distro
+```
+
+## Install (legacy — rootfs tarball)
+
+For older WSL versions that do not support `--from-file`:
+
+```powershell
 curl -LO https://github.com/Awaiswilll/dweb/releases/latest/download/dweb-wsl-rootfs.tar.gz
-
-# Import into WSL
 wsl --import dweb ./dweb-wsl/ ./dweb-wsl-rootfs.tar.gz --version 2
-
-# Start dweb
 wsl -d dweb
-```
-
-### Method 3: Build from Source
-
-```bash
-# Clone the repo
-git clone https://github.com/Awaiswilll/dweb.git
-cd dweb
-
-# Build the frontend
-npm install
-npm run build
-
-# Build the WSL distro
-bash packaging/wsl/build-wsl-distro.sh
-
-# Import into WSL (from Windows)
-wsl --import dweb ./dweb-wsl/ ./packaging/wsl/dweb-wsl-rootfs.tar.gz --version 2
-wsl -d dweb
-```
-
-## Access
-
-Open your browser to:
-
-```
-http://localhost:49737
 ```
 
 ## What's Included
@@ -87,15 +70,6 @@ Or using service commands directly:
 ```bash
 sudo rc-service dweb start
 sudo rc-service dweb stop
-sudo rc-service dweb restart
-```
-
-### Using pm2 Process Manager
-
-```bash
-pm2 list                    # List all processes
-pm2 logs                    # View logs
-pm2 monit                   # Monitor processes
 ```
 
 ### Ollama (Local AI — Optional)
@@ -119,28 +93,54 @@ ollama pull llama3.2
 | `/opt/dweb/` | dweb code (server + frontend) |
 | `/var/log/dweb.log` | Server logs |
 | `/etc/init.d/dweb` | OpenRC service script |
+| `/etc/wsl-distribution.conf` | WSL install/OOBE configuration |
 | `/home/dweb/` | Default user home |
 
-## Building the Distro Yourself
-
-### Option 1: Docker (Recommended)
+## Build from source
 
 ```bash
-cd /path/to/dweb
+git clone https://github.com/Awaiswilll/dweb.git
+cd dweb
+npm install
+npm run build
+bash packaging/wsl/build-wsl-distro.sh
+```
+
+This produces:
+
+| File | Use |
+|------|-----|
+| `packaging/wsl/dweb.wsl` | `wsl --install --from-file` (WSL 2.4.4+) |
+| `packaging/wsl/dweb-wsl-rootfs.tar.gz` | `wsl --import` (legacy) |
+
+To convert an existing tarball without rebuilding:
+
+```bash
+bash packaging/wsl/make-wsl-file.sh \
+  packaging/wsl/dweb-wsl-rootfs.tar.gz dweb.wsl
+```
+
+The converter adds `/etc/wsl-distribution.conf`, `/etc/oobe.sh`, an icon, a Windows Terminal profile, and applies WSL hygiene (removes `/etc/resolv.conf`, clears password hashes, root-owned configs, no kernel/initramfs).
+
+### Docker-only build
+
+```bash
 docker build -t dweb-wsl -f packaging/wsl/Dockerfile .
 docker run --name dweb-wsl-temp dweb-wsl /bin/true
 docker export dweb-wsl-temp -o packaging/wsl/dweb-wsl-rootfs.tar.gz
 docker rm dweb-wsl-temp
+bash packaging/wsl/make-wsl-file.sh packaging/wsl/dweb-wsl-rootfs.tar.gz dweb.wsl
 ```
 
-### Option 2: Build Script
+The same rootfs is published as a Docker image on every push to `main`:
 
-```bash
-cd /path/to/dweb
-bash packaging/wsl/build-wsl-distro.sh
+```powershell
+docker pull awaiswill/dweb:latest
 ```
 
-### Option 3: Inline Install (existing WSL)
+Tagged builds (`v*`) publish `dweb.wsl`, the rootfs tarball and a `SHA256SUMS` file as GitHub Release assets.
+
+### Inline install (existing WSL)
 
 ```bash
 # Inside an Alpine WSL instance:
@@ -162,59 +162,39 @@ bash packaging/wsl/install.sh
 ### Port 49737 already in use
 
 ```bash
-# Check what's using the port
 sudo netstat -tlnp | grep 49737
-
-# Change the port
 PORT=49738 node /opt/dweb/dweb.cjs
 ```
 
 ### dweb won't start
 
 ```bash
-# Check logs
 dweb-logs
-
-# Check if Node.js is installed
 node --version
-
-# Restart the service
 dweb-restart
 ```
 
 ### WSL import fails
 
 ```powershell
-# Make sure WSL2 is default
 wsl --set-default-version 2
-
-# Check WSL status
 wsl --status
-
-# Update WSL
 wsl --update
 ```
 
 ### Ollama not responding
 
 ```bash
-# Start Ollama manually
 ollama serve
-
-# Check Ollama status
 ollama ps
-
-# Pull a model if none are downloaded
 ollama pull llama3.2
 ```
 
 ### Network issues
 
 ```powershell
-# From Windows, check if the port is accessible
 curl http://localhost:49737/ping
-
-# WSL network reset (from PowerShell admin):
+# From an elevated PowerShell:
 net stop wslservice
 wsl --shutdown
 wsl -d dweb
@@ -234,7 +214,6 @@ dweb-restart
 ## Uninstall
 
 ```powershell
-# From Windows PowerShell:
 wsl --unregister dweb
 Remove-Item -Recurse -Force ./dweb-wsl
 ```

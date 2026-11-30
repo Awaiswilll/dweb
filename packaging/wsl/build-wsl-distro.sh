@@ -535,3 +535,10 @@ if [ -f "$TARBALL_OUT" ]; then
 else
   err "Failed to create tarball"
 fi
+
+# ── Modern WSL distribution (.wsl) ──────────────────────────────────────────
+WSL_OUT="$SCRIPT_DIR/dweb.wsl"
+info "Building modern WSL distribution: $WSL_OUT"
+bash "$SCRIPT_DIR/make-wsl-file.sh" "$TARBALL_OUT" "$WSL_OUT"
+info "✅ dweb.wsl created: $WSL_OUT"
+info "   Install: wsl --install --from-file .\\dweb.wsl"
