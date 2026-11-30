@@ -8,6 +8,7 @@ on:
 
 env:
   IMAGE_NAME: awaiswill/dweb
+  LOCAL_IMAGE: dweb:ci
   DOCKERFILE: packaging/wsl/Dockerfile
 
 jobs:
@@ -20,41 +21,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Generate image tags and labels
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=tag
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build and push image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ${{ env.DOCKERFILE }}
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          provenance: false
-          sbom: false
-          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache,mode=max
+      # Build locally first so WSL packaging never depends on Docker Hub credentials.
+      - name: Build local image
+        run: docker build -t "$LOCAL_IMAGE" -f "$DOCKERFILE" .
 
       # ── Modern WSL distribution: produce dweb.wsl from the same image ────
       - name: Export rootfs and create dweb.wsl
@@ -62,9 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          image="${IMAGE_NAME}:${GITHUB_REF_NAME}"
-          docker pull "$image"
-          cid=$(docker create "$image" /bin/true)
+          cid=$(docker create "$LOCAL_IMAGE" /bin/true)
           docker export "$cid" | gzip --best > dist/dweb-wsl-rootfs.tar.gz
           docker rm "$cid"
           sudo bash packaging/wsl/make-wsl-file.sh \
@@ -72,8 +39,7 @@ jobs:
           sha256sum dist/dweb.wsl dist/dweb-wsl-rootfs.tar.gz > dist/SHA256SUMS
           cat dist/SHA256SUMS
         env:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}
-          GITHUB_REF_NAME: ${{ github.ref_name }}
+          LOCAL_IMAGE: ${{ env.LOCAL_IMAGE }}
 
       - name: Upload build artifacts
         if: startsWith(github.ref, 'refs/tags/')
@@ -92,3 +58,26 @@ jobs:
             dist/dweb-wsl-rootfs.tar.gz
             dist/SHA256SUMS
           fail_on_unmatched_files: true
+
+      # ── Docker Hub publishing is best-effort until the PAT has push scope ─
+      - name: Log in to Docker Hub
+        id: docker_login
+        continue-on-error: true
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push image to Docker Hub
+        if: steps.docker_login.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          docker tag "$LOCAL_IMAGE" "${IMAGE_NAME}:${GITHUB_REF_NAME}"
+          docker tag "$LOCAL_IMAGE" "${IMAGE_NAME}:latest"
+          docker push "${IMAGE_NAME}:${GITHUB_REF_NAME}"
+          docker push "${IMAGE_NAME}:latest"
+        env:
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          LOCAL_IMAGE: ${{ env.LOCAL_IMAGE }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
