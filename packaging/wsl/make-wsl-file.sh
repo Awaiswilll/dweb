@@ -21,6 +21,22 @@ IN="${1:?usage: make-wsl-file.sh <rootfs.tar.gz> <output.wsl> [icon.ico]}"
 OUT="${2:?usage: make-wsl-file.sh <rootfs.tar.gz> <output.wsl> [icon.ico]}"
 ICON="${3:-}"
 
+# Resolve paths before the subshell changes directory into the rootfs.
+case "$OUT" in
+  /*) ;;
+  *)
+    OUT_DIR="$(dirname "$OUT")"
+    mkdir -p "$OUT_DIR"
+    OUT="$(cd "$OUT_DIR" && pwd)/$(basename "$OUT")"
+    ;;
+esac
+if [ -n "$ICON" ]; then
+  case "$ICON" in
+    /*) ;;
+    *) ICON="$(cd "$(dirname "$ICON")" && pwd)/$(basename "$ICON")" ;;
+  esac
+fi
+
 TMP="$(mktemp -d)"
 ROOTFS="$TMP/rootfs"
 mkdir -p "$ROOTFS"
