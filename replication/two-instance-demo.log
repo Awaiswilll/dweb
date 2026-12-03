@@ -1,0 +1,190 @@
+## Step 1: Register domain on A
+{
+    "owner_key": "b66f8917c42f4ffd",
+    "address": null,
+    "path": "/",
+    "tier": "free",
+    "tierInfo": {
+        "label": "Free",
+        "price": 0,
+        "ttlDays": 90,
+        "permanent": false,
+        "customDomain": false,
+        "ssl": false,
+        "description": "Basic .dweb domain, 90-day expiry"
+    },
+    "service_name": null,
+    "port": null,
+    "custom_domain": null,
+    "registered_at": "2026-12-03T08:02:51.459Z",
+    "expires_at": "2027-03-03T08:02:51.459Z",
+    "auto_renew": false,
+    "active": true,
+    "paid_until": null,
+    "local_ip": "172.16.221.82",
+    "name": "clinic-demo"
+}
+## Step 2: Bind domain on A to port 49750
+{
+    "owner_key": "b66f8917c42f4ffd",
+    "address": "172.16.221.82",
+    "path": "/ping",
+    "tier": "free",
+    "tierInfo": {
+        "label": "Free",
+        "price": 0,
+        "ttlDays": 90,
+        "permanent": false,
+        "customDomain": false,
+        "ssl": false,
+        "description": "Basic .dweb domain, 90-day expiry"
+    },
+    "service_name": "clinic-demo-domain",
+    "port": 49750,
+    "custom_domain": null,
+    "registered_at": "2026-12-03T08:02:51.459Z",
+    "expires_at": "2027-03-03T08:02:51.459Z",
+    "auto_renew": false,
+    "active": true,
+    "paid_until": null,
+    "local_ip": "172.16.221.82",
+    "name": "clinic-demo"
+}
+## Step 3: Resolve on A (local)
+{
+    "status": "ok",
+    "name": "clinic-demo",
+    "resolved": true,
+    "record": {
+        "owner_key": "b66f8917c42f4ffd",
+        "address": "172.16.221.82",
+        "path": "/ping",
+        "tier": "free",
+        "tierInfo": {
+            "label": "Free",
+            "price": 0,
+            "ttlDays": 90,
+            "permanent": false,
+            "customDomain": false,
+            "ssl": false,
+            "description": "Basic .dweb domain, 90-day expiry"
+        },
+        "service_name": "clinic-demo-domain",
+        "port": 49750,
+        "custom_domain": null,
+        "registered_at": "2026-12-03T08:02:51.459Z",
+        "expires_at": "2027-03-03T08:02:51.459Z",
+        "auto_renew": false,
+        "active": true,
+        "paid_until": null,
+        "local_ip": "172.16.221.82",
+        "name": "clinic-demo"
+    },
+    "address": "172.16.221.82",
+    "port": 49750,
+    "path": "/ping",
+    "url": "http://172.16.221.82:49750/ping"
+}
+## Step 4: Query endpoint on A (peer-facing)
+{
+    "status": "ok",
+    "record": {
+        "owner_key": "b66f8917c42f4ffd",
+        "address": "172.16.221.82",
+        "path": "/ping",
+        "tier": "free",
+        "tierInfo": {
+            "label": "Free",
+            "price": 0,
+            "ttlDays": 90,
+            "permanent": false,
+            "customDomain": false,
+            "ssl": false,
+            "description": "Basic .dweb domain, 90-day expiry"
+        },
+        "service_name": "clinic-demo-domain",
+        "port": 49750,
+        "custom_domain": null,
+        "registered_at": "2026-12-03T08:02:51.459Z",
+        "expires_at": "2027-03-03T08:02:51.459Z",
+        "auto_renew": false,
+        "active": true,
+        "paid_until": null,
+        "local_ip": "172.16.221.82",
+        "name": "clinic-demo"
+    }
+}
+## Step 5: B peers list
+{
+    "status": "ok",
+    "count": 2,
+    "peers": [
+        {
+            "id": "dweb-The-Babysitters-Flight",
+            "publicKey": "dweb-The-Babysitters-Flight",
+            "address": "172.16.221.82",
+            "port": 49760,
+            "hostname": "G3",
+            "platform": "linux",
+            "version": "0.1.0",
+            "mode": "p2p-visible",
+            "services": [
+                "My Static Website",
+                "File Share"
+            ],
+            "relayPort": 49761,
+            "age": 31
+        },
+        {
+            "id": "dweb-Oz-the-Great-and-Power-The-Twilight-Saga-Brea",
+            "publicKey": "dweb-Oz-the-Great-and-Power-The-Twilight-Saga-Brea",
+            "address": "172.16.221.82",
+            "port": 49750,
+            "hostname": "G3",
+            "platform": "linux",
+            "version": "0.1.0",
+            "mode": "isolated",
+            "services": [
+                "My Static Website",
+                "File Share"
+            ],
+            "relayPort": 49751,
+            "age": 30
+        }
+    ]
+}
+## Step 6: Resolve clinic-demo from B (cross-peer)
+{
+    "status": "ok",
+    "name": "clinic-demo",
+    "resolved": true,
+    "record": {
+        "owner_key": "b66f8917c42f4ffd",
+        "address": "172.16.221.82",
+        "path": "/ping",
+        "tier": "free",
+        "tierInfo": {
+            "label": "Free",
+            "price": 0,
+            "ttlDays": 90,
+            "permanent": false,
+            "customDomain": false,
+            "ssl": false,
+            "description": "Basic .dweb domain, 90-day expiry"
+        },
+        "service_name": "clinic-demo-domain",
+        "port": 49750,
+        "custom_domain": null,
+        "registered_at": "2026-12-03T08:02:51.459Z",
+        "expires_at": "2027-03-03T08:02:51.459Z",
+        "auto_renew": false,
+        "active": true,
+        "paid_until": null,
+        "local_ip": "172.16.221.82",
+        "name": "clinic-demo"
+    },
+    "address": "172.16.221.82",
+    "port": 49750,
+    "path": "/ping",
+    "url": "http://172.16.221.82:49750/ping"
+}

@@ -1,7 +1,27 @@
 # dweb OS — Phase Status & Next Actions
 
-**Last Updated:** June 28, 2026 (Final)
+**Last Updated:** December 3, 2026 (Fellowship-prep update)
 **Branch:** `main` — [github.com/Awaiswilll/dweb](https://github.com/Awaiswilll/dweb)
+
+> **Note:** This file was previously last updated June 28, 2026. This update adds a Mozilla Fellowship preparation slice. Prior phase statuses below are preserved as historical records; verify blocked/complete items against current CI and build artifacts before citing externally.
+
+## Mozilla Fellowship 2027–2028 Prep Slice (Track II, Sovereign AI)
+
+**Focus:** Trustworthy `.dweb` domains for small orgs — signed, key-owned domains; durable registry (not `/tmp`); one-command audit kit.
+
+| Item | Status | Notes |
+|---|---|---|
+| Local two-instance domain demo | ✅ DONE (local) | Register/bind on A, resolve from B via peer query. Log: `replication/two-instance-demo.log` |
+| Threat model draft | ✅ DRAFT | `THREAT-MODEL.md` |
+| Replication scaffold | ✅ DRAFT | `replication/` (P1-P5 prompts, demo script, latency template) |
+| SSRF baseline guard for `/api/proxy/fetch` | ⚠️ PATCHED | Blocks metadata/link-local/multicast/bad schemes; allows loopback/RFC1918 for local P2P (TODO: peer allowlist) |
+| License metadata in package.json | ✅ DONE | `"license": "MIT"` added |
+| Durable registry (replace `/tmp`) | ❌ TODO | Q1 fellowship milestone |
+| Public-key domain ownership/signatures | ❌ TODO | Q1 fellowship milestone |
+| Audit kit | ❌ TODO | Q2 fellowship milestone |
+| Second-network NAT/city test | ❌ TODO | Applicant action required |
+| 3–5 real pilot users | ❌ TODO | Applicant action required |
+| Reconcile paper/repo claims | ❌ TODO | WSL distro claim, Algorithm 1 signature verification, figure/table numbering |
 
 ---
 

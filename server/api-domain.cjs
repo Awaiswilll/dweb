@@ -5,6 +5,9 @@
 
 const crypto = require("crypto");
 const http = require("http");
+const https = require("https");
+const dns = require("dns").promises;
+const net = require("net");
 const config = require("./config.cjs");
 const { json, parseBody, httpReq } = require("./helpers.cjs");
 const {
@@ -82,6 +85,70 @@ function isValidDomain(name) {
 
 function isNameAvailable(name) {
   return !getDomainRecord(name);
+}
+
+function isPrivateIp(ip) {
+  if (net.isIP(ip) === 4) {
+    const parts = ip.split(".").map(Number);
+    const [a, b] = parts;
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 192 && b === 0 && parts[2] === 2) return true; // TEST-NET-1
+    if (a >= 224) return true; // multicast/reserved
+    return false;
+  }
+  if (net.isIP(ip) === 6) {
+    const n = ip.toLower();
+    return n === "::1" || n.startsWith("fe80:") || n.startsWith("fc") || n.startsWith("fd") || n === "::";
+  }
+  return false;
+}
+
+function isBlockedProxyIp(ip) {
+  if (net.isIP(ip) === 4) {
+    const parts = ip.split(".").map(Number);
+    const [a, b] = parts;
+    if (a === 0) return true;                       // 0.0.0.0/8
+    if (a === 169 && b === 254) return true;        // link-local/metadata
+    if (a >= 224) return true;                      // multicast/reserved
+    return false; // loopback/RFC1918 allowed for local-first P2P; TODO: tighten with peer allowlist
+  }
+  if (net.isIP(ip) === 6) {
+    const n = ip.toLowerCase();
+    return n === "::" || n.startsWith("fe80:") || n.startsWith("ff");
+  }
+  return false;
+}
+
+async function assertSafeProxyUrl(targetUrl) {
+  let parsed;
+  try { parsed = new URL(targetUrl); } catch { throw new Error("Invalid URL"); }
+  if (!["http:", "https:"].includes(parsed.protocol)) {
+    throw new Error("Only http/https URLs are allowed");
+  }
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (net.isIP(hostname)) {
+    if (isBlockedProxyIp(hostname)) throw new Error("Blocked IP target");
+    return parsed;
+  }
+  // Allow localhost/.local for local-first P2P browsing, but block metadata-style names.
+  if (hostname === "metadata.google.internal" || hostname.endsWith(".internal")) {
+    throw new Error("Blocked internal hostname");
+  }
+  try {
+    const results = await dns.lookup(hostname, { all: true, verbatim: true });
+    if (!results.length) throw new Error("DNS lookup returned no addresses");
+    for (const r of results) {
+      if (isBlockedProxyIp(r.address)) throw new Error("Target resolves to blocked IP");
+    }
+  } catch (e) {
+    if (e.message.includes("Blocked") || e.message.includes("not allowed") || e.message.includes("DNS lookup")) throw e;
+    throw new Error(`DNS lookup failed: ${e.message}`);
+  }
+  return parsed;
 }
 
 /* ─── Routes ───────────────────────────────────────────── */
@@ -392,17 +459,18 @@ function registerRoutes(router) {
     }
 
     try {
-      const parsed = new URL(targetUrl);
+      const parsed = await assertSafeProxyUrl(targetUrl);
       const proxyData = await new Promise((resolve, reject) => {
         const opts = {
           hostname: parsed.hostname,
-          port: parsed.port || 80,
+          port: parsed.port || (parsed.protocol === "https:" ? 443 : 80),
           path: parsed.pathname + parsed.search,
           method: "GET",
           timeout: 10000,
           headers: { "User-Agent": "dweb-proxy/0.1" },
         };
-        const proxyReq = http.request(opts, proxyRes => {
+        const transport = parsed.protocol === "https:" ? https : http;
+        const proxyReq = transport.request(opts, proxyRes => {
           let body = "";
           proxyRes.on("data", c => { body += c; if (body.length > 5e6) proxyReq.destroy(); });
           proxyRes.on("end", () => resolve({ status: proxyRes.statusCode, headers: proxyRes.headers, body }));
