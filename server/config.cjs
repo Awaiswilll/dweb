@@ -28,17 +28,12 @@ const INSTANCE_NAME = process.env.NAME || os.hostname();
 const START_TIME    = Date.now();
 const LOCAL_IPS     = getLocalIPs();
 
-// Generate a unique peer ID from 2 random movie names
-function generateMoviePeerId() {
-  const m1 = MOVIES[Math.floor(Math.random() * MOVIES.length)];
-  let m2 = MOVIES[Math.floor(Math.random() * MOVIES.length)];
-  // Ensure we get 2 different movies
-  while (m2 === m1 && MOVIES.length > 1) {
-    m2 = MOVIES[Math.floor(Math.random() * MOVIES.length)];
-  }
-  return `${m1}-${m2}`;
+// Generate a scalable hash-based peer ID
+function generateHashPeerId() {
+  const seed = `${os.hostname()}|${INSTANCE_NAME}|${process.pid}|${Date.now()}|${crypto.randomBytes(16).toString("hex")}`;
+  return crypto.createHash("sha256").update(seed).digest("hex").slice(0, 20);
 }
-const PEER_ID = `dweb-${generateMoviePeerId()}`;
+const PEER_ID = `dweb-${generateHashPeerId()}`;
 
 const UPSTREAM_RELAY = process.env.UPSTREAM || null;
 

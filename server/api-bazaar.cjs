@@ -30,7 +30,6 @@ function registerRoutes(router) {
       module: "dweb-bazaar",
       status: "p0-scaffold",
       escrow: "2of3-monero-multisig-required-for-mvp",
-      wallet: "monero-wallet-rpc-phase-a",
       transport: "tor-socks-enforced-planned",
       web3: "eip712-attestation-planned",
       quantum: { posture: "crypto-agile-pqc-roadmap", caet_qc: true, supported_sig_algs: Array.from(SUPPORTED_SIG_ALGS), supported_hash_algs: Array.from(SUPPORTED_HASH_ALGS) }
