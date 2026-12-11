@@ -1,255 +1,178 @@
-# dweb-bazaar: A Privacy-Preserving Peer-to-Peer Marketplace Module for dweb
+# dweb-Bazaar: A Crypto-Agile, Privacy-Preserving Peer-to-Peer Commerce Protocol with Post-Quantum Migration Support
 
-*Concept paper (draft v0.2). Grounded in the existing `dweb` repo (`Awaiswilll/dweb`) and the initial Claude draft. Status labels are honest: **Implemented** = exists in dweb today, **Designed** = specified but not built, **Proposed** = to evaluate/prototype.*
+**Concept paper — revised research draft v0.3**  
+**Author:** Muhammad Awais Javed  
+**Project:** [Awaiswilll/dweb](https://github.com/Awaiswilll/dweb), branch dweb-bazaar  
+**Revision:** 11 December 2026
 
-## 1. Scope, ethics, and goals
+**Status convention:** Implemented = present in the inspected repository; Designed = specified but not implemented; Proposed = research direction requiring validation. This paper does not claim that the marketplace, escrow, Tor enforcement, or post-quantum functions are production-ready.
 
-**Scope.** Lawful digital goods and services exchanged between peers: knowledge packs, AI-agent services, hosted `.dweb` sites, compute, files, and software licenses. Physical-goods logistics and illicit categories are out of scope.
+## Abstract
 
-**Operator model.** Open-source, non-custodial software. No central market operator, no custody of funds, no global moderator. Each node applies its own listing/relay policy.
+This paper proposes dweb-Bazaar, a peer-to-peer commerce module for lawful digital goods and services, built on dweb's self-hosting and peer-networking project. Its intended contribution is a privacy-conscious, non-custodial commerce protocol with verifiable listing and order records, an escrow integration boundary, and a deliberate path for cryptographic migration.
 
-**Dual-use statement.** Privacy infrastructure can be misused. Section 8 analyses misuse and limits of technical controls.
+The inspected repository contains an early API scaffold, in-memory listing/order state, an escrow transition helper, and a Monero RPC adapter stub. Signature verification, durable marketplace storage, authenticated order authorization, real Monero settlement, escrow execution, and marketplace-specific Tor egress enforcement remain unimplemented.
 
-**Goals / research questions**
-- RQ1. Can a marketplace provide **escrow without a trusted custodian**?
-- RQ2. Can buyer/seller metadata stay private over **Tor + Monero** while keeping spam/harassment manageable?
-- RQ3. Can reputation resist Sybil attacks without real-world identity?
-- RQ4. Can Web3 add verifiable integrity/identity without breaking Monero/Tor privacy?
-- RQ5. Can the architecture remain crypto-agile as post-quantum migration pressure increases?
+The main research proposal is the **Quantum-Resilient Commerce Envelope (QRCE)**: a versioned, canonical, cryptographically agile envelope for listings, orders, delivery receipts, disputes, and migration evidence. QRCE is intended to support classical-to-post-quantum transition without asserting that it makes underlying payment networks quantum-safe. Candidate standardized primitives include ML-KEM (FIPS 203), ML-DSA (FIPS 204), and SLH-DSA (FIPS 205), subject to implementation review and protocol-level selection. Hybrid constructions must use reviewed standards or established protocol profiles; the project will not invent its own KEM combiner or cryptographic primitive.
 
-## 2. dweb primitives to reuse (do not reinvent)
+## 1. Scope, principles, and research questions
 
-| dweb primitive | Current dweb capability (Implemented) | dweb-bazaar use |
+The intended scope is lawful digital goods and services exchanged between peers: knowledge packs, AI-agent services, hosted .dweb sites, compute, files, and software licenses. Physical-goods logistics are outside the initial scope. Prohibited and illicit categories are out of scope by design; local policy, reporting, abuse response, and applicable law remain necessary because privacy technology alone cannot prevent misuse.
+
+Design principles:
+- **Non-custodial by design:** coordinate workflows, not users' spend keys or pooled customer funds.
+- **Privacy by minimization:** avoid publishing personal data, wallet secrets, delivery details, or unnecessary linkable metadata.
+- **Verifiability:** bind listings, orders, and state changes to canonical content and authenticated actors.
+- **Crypto-agility without downgrade:** algorithm identifiers are explicit, but only allowlisted, reviewed profiles may be negotiated.
+- **Honest assurance:** a daemon being available, a signature field being present, or a state label changing is not proof that a security control works.
+- **Layer separation:** marketplace identity, delivery encryption, transport, and cryptocurrency settlement are distinct security domains.
+
+Research questions:
+1. Can a peer-to-peer marketplace maintain verifiable listing and order histories without a central custodian?
+2. Can marketplace-specific Tor routing be enforced and empirically tested against direct-network leakage?
+3. Can a versioned commerce envelope support cryptographic migration while resisting downgrade, replay, key-substitution, and rollback attacks?
+4. What are the performance, bandwidth, storage, and usability costs of post-quantum signatures and hybrid key establishment in commerce workflows?
+5. How can payment-rail changes be isolated from marketplace order semantics and evidence records?
+
+## 2. Current repository status and evidence boundary
+
+The inspected dweb-bazaar branch is an early scaffold. The status below reflects code inspection, not the intended roadmap.
+
+| Area | Repository evidence | Status / consequence |
 |---|---|---|
-| Identity/peers | Peer IDs, peer registry, discovery (UDP multicast / file / relay-mediated signaling), persistent peers | Seller/buyer peer identity; arbiter identity; signed messages |
-| `.dweb` domains | Register/resolve/publish `.dweb`, cross-peer resolution, proxy fetch | Shop/listing endpoint (`shopname.dweb`), human-readable discovery |
-| Publish flow | One-click publish, tiered domains, auto domain assignment | Publish a shop/listing bundle as a dweb service/site |
-| File share | Built-in file browser/transfer, P2P file transfer | Deliver digital goods, listing media, encrypted payloads |
-| Tor toggle | Tor daemon detection/start/stop, SOCKS5 probe, auto p2p-anonymous | Tor mode for marketplace traffic and onion services |
-| Relay | WebSocket+HTTP polling relay fallback, reconnection/backoff | Signaling/fallback transport; to be hardened (signed, rate-limited) |
-| Service management | Start/stop services, logs, local ports | Run bazaar API, monero-wallet-rpc, optional node helpers as managed services |
+| Bazaar API | Listing/order routes; state held in in-memory Maps | Scaffold; restart loses state. |
+| Listing authenticity | API accepts a signature field but does not verify it | Not implemented; a supplied signature is not authentication. |
+| Order authorization | Transition route checks allowed state names, not buyer/seller/arbiter authorization | Not secure for real orders; legal transition is not authorization. |
+| Escrow helper | Transition graph helper only | Partial scaffold; no multisig creation, signing, chain observation, or funds movement. |
+| Monero RPC | Adapter returns a stub response | Not implemented; no wallet RPC call or proxy enforcement. |
+| Tor integration | General server can start/stop Tor and check a local listener | Does not prove Bazaar traffic traverses Tor. |
+| Persistence | Bazaar state is in memory | Durable transactional storage and recovery are absent. |
+| Route architecture | Express router and custom-router adapter coexist | Consolidation needed to avoid divergent behavior/stores. |
+| QRCE/PQ | No QRCE or PQ implementation in inspected scaffold | Research proposal only; no PQ guarantee exists. |
 
-## 3. System architecture
+Existing dweb peer discovery, relay, file-sharing, domain, and optional Tor-related functions are not automatically equivalent to marketplace isolation or end-to-end privacy. The marketplace needs its own explicit policy boundary and tests.
 
-### 3.1 Layers and status
+## 3. Proposed architecture
 
-| Layer | Component | Status |
+The proposed layers are:
+1. Identity and authorization: peer identities and a key registry; key ownership must be proven by signatures, not caller-supplied identity strings.
+2. Commerce protocol: canonical listing, order, receipt, dispute, and migration objects.
+3. Evidence and storage: durable transactional state plus append-only, hash-linked event records; encrypted private evidence.
+4. Delivery: recipient-specific encryption for digital goods; content hashes for integrity.
+5. Transport: marketplace-scoped Tor/SOCKS policy with fail-closed behavior in Tor-only mode.
+6. Settlement adapter: payment-rail interface, initially targeting Monero only after wallet RPC and multisig behavior are verified on stagenet.
+7. Optional public attestations: hash-only anchors may be evaluated; no personal data, wallet secrets, buyer addresses, or delivery details on-chain.
+
+### Transport policy
+
+Tor mode is a **target requirement**, not a current guarantee. Tor carries TCP; UDP-based QUIC and WebRTC/STUN must not silently bypass a Tor-only marketplace policy. Route all marketplace outbound connections through a configured SOCKS-capable transport, disable direct fallback, fail closed when the proxy is unavailable, and test actual egress using packet capture and controlled endpoints. A local TCP listener check is only a health check, not a leak test.
+
+Direct mode, if retained, must be visibly labelled as exposing network metadata to peers and must not be described as anonymous. Tor does not defeat endpoint compromise, traffic correlation by a sufficiently capable observer, malicious counterparties, or all metadata inference.
+
+### Order lifecycle and settlement boundary
+
+The intended lifecycle is listing publication; buyer order request; seller acceptance; payment/escrow setup; funding observation; encrypted delivery; buyer acceptance or dispute; release/refund outcome; receipt and optional review. Each event must be authenticated by the role authorized to cause it. A transition is valid only if it is legal and the required cryptographic authorization and settlement evidence are valid.
+
+The 2-of-3 Monero multisig proposal (buyer, seller, mutually selected arbiter) remains a **candidate settlement design**, not an implemented MVP feature. Wallet RPC operations, multisig coordination, failure recovery, arbiter collusion, and timeout semantics must be validated on stagenet before any mainnet claim. An application-level timeout must not be described as an on-chain timelock unless the underlying protocol enforces one.
+
+## 4. Research proposal: Quantum-Resilient Commerce Envelope (QRCE)
+
+QRCE is a proposed, versioned envelope format for marketplace objects. Its research contribution is the integration of canonical object encoding, explicit cryptographic policy, verifiable event history, recipient encryption metadata, and migration evidence in one interoperable commerce record. It is not a new cryptographic algorithm, a new coin, or a claim of quantum-proof settlement.
+
+A QRCE object should contain:
+- protocol version and object type (listing, order, receipt, dispute, migration record);
+- object ID, creation time, issuer key identifier, and policy identifier;
+- canonical content bytes or a content digest and encoding identifier;
+- recipient/key references where encryption is required;
+- an explicit allowlisted signature profile and signature records;
+- optional key-establishment and AEAD metadata for encrypted payloads;
+- event sequence number and previous-event digest for order-history linkage;
+- migration and revocation references where applicable.
+
+Sensitive fields should be encrypted or omitted from public discovery metadata. The exact serialization (for example, deterministic CBOR or a rigorously specified canonical JSON profile) must be selected before implementation. Signers and verifiers must derive identical bytes.
+
+The first phase should define versioned interfaces and test vectors without shipping PQ cryptography. A later prototype may evaluate NIST-standardized ML-DSA for signatures and ML-KEM for key establishment; SLH-DSA may be evaluated as a different signature-family option. Parameter selection must follow the threat model, target platforms, implementation maturity, and current NIST guidance.
+
+During migration, a hybrid policy may require both a classical and a PQ signature to verify the same canonical object. It must not accept either signature as an automatic fallback if policy requires both. For encrypted delivery, use a standardized hybrid key-establishment protocol with a reviewed combiner and a KDF with domain separation; QRCE itself must not define a novel combiner. Derive an AEAD key from the established secret and use an established AEAD construction.
+
+### Migration passport and event evidence
+
+A **migration passport** is a signed record binding an old key identifier, new key identifier, algorithm profile, activation time, scope, and predecessor record. During a planned migration, both old and new keys can sign the binding. If the old key is suspected compromised, an old-key signature alone is insufficient; recovery must rely on pre-established recovery credentials, trusted attestations, or a governance process defined before compromise.
+
+Order events can form a hash-linked sequence: each event commits to the previous event digest and is signed by the actor authorized for that event. This detects local tampering but does not by itself prevent a node from presenting different histories to different peers (equivocation). Optional Merkle commitments and independent witnesses may be evaluated for stronger consistency, with careful analysis of metadata leakage.
+
+### QRCE threat model
+
+| Threat | Required control / test |
+|---|---|
+| Downgrade | Signed policy version, allowlist, minimum profile, reject downgrade attempts. |
+| Replay | Unique IDs, sequence numbers, freshness rules, idempotency and replay tests. |
+| Canonicalization ambiguity | Deterministic encoding, cross-implementation vectors, parser fuzzing. |
+| Key substitution | Authenticated key registry, key-binding proofs, explicit rotation/revocation. |
+| Rollback | Monotonic policy epochs and migration-chain validation. |
+| Implementation flaw | Maintained vetted libraries, dependency pinning, test vectors, independent review. |
+| Metadata leakage | Minimize public fields; encrypt sensitive content and recipient metadata where feasible. |
+| Equivocation | Optional witness/consistency proofs; hash chaining alone is not sufficient. |
+
+## 5. Post-quantum boundaries and external dependencies
+
+NIST has published FIPS 203 (ML-KEM), FIPS 204 (ML-DSA), and FIPS 205 (SLH-DSA). These are candidate standardized building blocks for future prototypes, not proof that dweb-Bazaar currently uses them. Track errata, implementation guidance, and transition guidance as standards evolve.
+
+A future cryptographically relevant quantum computer would threaten important public-key systems based on factoring and discrete logarithms. Grover-style search changes the security margin of symmetric and hash primitives differently; it does not mean AES-256 is simply broken. Avoid assigning a single quantum-risk score without stating the adversary, time horizon, public-key exposure, and protocol assumptions.
+
+**Monero boundary:** QRCE cannot make Monero transaction authorization, privacy proofs, or multisig quantum-resistant. A Monero Research Lab issue opened on 5 December 2026 sketches a possible fully post-quantum direction, but it is a research discussion, not an implemented protocol upgrade or deployment commitment. dweb-Bazaar should isolate wallet integration behind a payment-rail adapter and follow upstream protocol and wallet changes.
+
+**Tor boundary:** Tor's own circuit and onion-service handshakes are outside this application's control. Tor Proposal 355 is explicitly informational and explores options for post-quantum circuit extension; it is not a deployed end-to-end PQ guarantee. dweb-Bazaar must not advertise the entire Tor path as post-quantum secure.
+
+**EVM boundary:** EIP-712 provides typed structured-data signing; it does not make secp256k1 wallet signatures post-quantum. Keep any EVM rail optional and separate from the primary privacy story.
+
+## 6. Threat model and misuse considerations
+
+| Asset / threat | Proposed control | Residual risk |
 |---|---|---|
-| Identity and storage | Passphrase-protected vault (Argon2id, AES-256-GCM), ed25519 identity, signed content-addressed packs, publish gate with PII scrubbing | Designed (vault/pack to implement in dweb-bazaar; dweb identity primitives reused) |
-| Discovery | DHT/peer announce by topic (existing dweb), LAN discovery, `.dweb` shop resolution | Partial (dweb discovery exists; bazaar topic/listing index Designed) |
-| Transport | **Tor mode:** TCP over onion services, all UDP/WebRTC/STUN disabled. **Direct mode:** existing WebRTC/relay transport (explicitly non-private) | Designed |
-| Listings | Signed listing pack: title, description hash, price XMR, payment rail, delivery method, shop `.dweb`, seller onion/pubkey, escrow terms | Designed |
-| Payments (Phase A) | Watch-wallet integration via `monero-wallet-rpc` (view-only default), fresh subaddress per order, confirmation tracking | Proposed (MVP priority) |
-| Escrow (MVP, required) | 2-of-3 Monero multisig (buyer, seller, arbiter) with timeout/refund policy and dispute package | Proposed (MVP priority) |
-| Web3 security layer | EIP-712 signed listings/orders/receipts, optional EVM identity, on-chain attestation/registry hash anchors (no funds, no PII) | Proposed (Phase A2) |
-| Reputation | Local scores; reviews accepted only with payment/escrow proof; arbiter reputation | Designed |
-| Clusters/relays | Existing dweb relay hardened; optional self-hosted relay list; cluster relay (Mother) | Partial/Designed |
+| Wallet seeds and spend authority | No server-side spend-key custody; local wallet boundary; authenticated RPC | Endpoint malware and user error |
+| Listing/order integrity | Canonical content, verified signatures, authorized state transitions | Compromised signing key |
+| IP/network metadata | Marketplace-specific Tor policy, fail-closed egress, leak tests | Traffic correlation, endpoint leaks, misconfiguration |
+| Non-delivery/disputes | Escrow adapter, signed evidence, explicit arbiter policy | Arbiter collusion, wallet UX and protocol limitations |
+| Sybil reviews | Proof-backed review eligibility, rate limits, local reputation | Wash trading and identity churn |
+| Spam/flooding | Request limits, size caps, justified proof-of-work, local blocklists | Resource-rich adversaries |
+| Abuse of lawful-use scope | Local category policies, reporting/abuse workflows, clear prohibited-use policy | Technical controls cannot eliminate misuse |
+| QRCE downgrade/replay | Policy epochs, signatures, event sequencing and negative tests | Implementation defects and compromised keys |
 
-### 3.2 Transport design (Tor-first)
+No global operator does not mean no responsibility. Document prohibited use, node-level policy controls, abuse reporting, retention boundaries, and legal/ethics review appropriate to deployment jurisdictions.
 
-Tor carries TCP only. QUIC/WebRTC use UDP and can leak identity if misused.
+## 7. Implementation roadmap
 
-- **Tor mode (marketplace default):** all marketplace API/relay/signaling connections use SOCKS5; onion service for shop endpoint; WebRTC/STUN/UDP disabled; direct clearnet fallback off by default.
-- **Direct mode:** faster, but IP visible to peers; explicitly labeled non-private.
-- **Enforcement:** server-side policy (not only UI): when Tor mode is active, block P2P-visible/UDP paths; expose `/api/tor/status` and leak-test check.
-- **Onion service:** dweb-bazaar can publish `shop.onion` (Tor hidden service) mapped to local bazaar service; `.dweb` record may carry onion endpoint.
-
-### 3.3 Order protocol (escrow-capable)
-
-1. **Publish.** Seller signs a listing pack (title, description/media hashes, price XMR, delivery method, `.dweb`/onion endpoint, escrow options, arbiter policy) and publishes via dweb.
-2. **Discover.** Buyer resolves `.dweb` / topic index, verifies signature, checks local reputation.
-3. **Order.** Buyer sends signed order request (order id, listing hash, buyer pubkey, delivery address/handle encrypted to seller).
-4. **Escrow setup (required option).** Buyer/seller select arbiter; create 2-of-3 multisig wallet; exchange multisig info via signed messages. Escrow address is bound to order id.
-5. **Invoice/fund.** Buyer funds escrow address (fresh subaddress/account context); seller sees confirmations via view/watch wallet.
-6. **Deliver.** After required confirmations, seller delivers digital good encrypted to buyer key (via file share/P2P transfer).
-7. **Release / dispute / timeout.** 
-   - Happy path: buyer+seller co-sign release to seller.
-   - Dispute: arbiter reviews signed evidence package and co-signs with winner.
-   - Timeout: policy-defined refund path (see escrow limits).
-8. **Receipt/review.** Buyer posts review containing payment/escrow proof reference (no raw secrets); reputation updated locally.
-
-For small digital goods, allow **staged payments** (small deposit -> partial delivery -> remaining) with escrow optional per seller policy but available.
-
-## 4. Escrow (MVP must-have) — options and recommendation
-
-### 4.1 Options
-
-| Method | Privacy | Non-custodial | Practicality (MVP) | Notes |
-|---|---:|---:|---:|---|
-| **2-of-3 Monero multisig (buyer/seller/arbiter)** | High (on-chain XMR, no smart-contract identity link) | Yes | Medium | Best fit for XMR privacy. Requires multisig coordination rounds (MMS/RPC). UX must be wizarded. |
-| 2-of-2 multisig (buyer/seller) | High | Yes | Low-Medium | No third-party recovery; deadlock on dispute. Not sufficient alone. |
-| Trusted custodian escrow service | Depends | **No** | High | Easy but violates core model; exit-scam risk. Reject. |
-| "Hold" by platform | N/A | **No** | High | Impossible/non-custodial violation. Reject. |
-| EVM smart-contract escrow (USDC/ETH) | Low (public chain) | Yes (contract) | High | Good for Web3 rail, but **not XMR escrow**. Can be optional alternate rail. |
-| Atomic swap/HTLC (XMR<->BTC/EVM) | Medium/complex | Yes | Low (not MVP) | Research track; bridge/protocol complexity high. |
-| Human arbiter + signed evidence, no on-chain lock | N/A | N/A | High | Not real escrow; dispute-only. Useful fallback, not "escrow". |
-
-### 4.2 MVP recommendation (required escrow)
-
-**Primary (XMR-native): 2-of-3 Monero multisig escrow** orchestrated by dweb-bazaar.
-- Roles: **buyer (key 1), seller (key 2), arbiter (key 3)**. Any 2 signatures release.
-- Funds path: buyer funds multisig address; release to seller (buyer+seller) or dispute (arbiter+winner).
-- Coordinator: dweb-bazaar escrow wizard drives `monero-wallet-rpc` multisig steps and stores only public multisig info + signed state machine.
-
-**MVP implementation method**
-1. **Escrow wizard service** in dweb-bazaar (`server/escrow/monero-multisig.cjs`): creates order escrow state machine (`DRAFT -> MULTISIG_SETUP -> FUNDED -> DELIVERED -> RELEASED/DISPUTED/REFUNDED`).
-2. **Monero wallet RPC adapter**: uses `monero-wallet-rpc` (managed sidecar) for `prepare_multisig`, `make_multisig`, `exchange_multisig_keys`, `export_multisig_info`, `import_multisig_info`, `sign_multisig`, `submit_multisig`.
-3. **Arbiter registry**: signed arbiter profiles (`.dweb` identity, onion endpoint, fee, terms, pubkey) listed locally/community-subscribed; no central authority.
-4. **Dispute package**: signed order, listing hash, delivery hash/proof, message transcript hash, timestamps; encrypted to arbiter.
-5. **Fallback for small-value orders:** staged release (no full multisig) with explicit risk warning.
-
-**MVP honest limits (must show in UI/paper)**
-- Monero multisig is interactive and can be UX-fragile; wizard and retries required.
-- Timeout/refund semantics are policy + co-signing based, not Bitcoin-style script timelock.
-- Arbiter collusion possible (mitigate by arbiter reputation, random/choice, fee disclosure).
-- Use stagenet for testing; mainnet only after test matrix passes.
-
-### 4.3 Optional Web3 escrow rail (non-XMR)
-
-For users who choose public-chain payments: simple EVM escrow contract (buyer/seller/arbiter, timeout) for USDC/ETH on low-cost L2. This is an **alternate rail**, not XMR escrow, and is labeled lower-privacy.
-
-## 5. Wallet integration (Phase A, MVP) — security rules
-
-### 5.1 Phase A design
-
-- **No embedded seed custody by default.** Integrate external/local `monero-wallet-rpc`.
-- Modes:
-  1. **View-only watch wallet (default):** seller provides primary address + private view key (or watch-only wallet) to detect incoming payments/subaddresses.
-  2. **Local monero-wallet-rpc (recommended):** dweb manages RPC process; wallet files encrypted; user unlocks with passphrase.
-  3. **External wallet/RPC:** user points to Feather/Monero GUI RPC or own node.
-- Per-order fresh subaddress (`create_address`) and order binding.
-- Confirmation policy: configurable (e.g., 1 conf low-value, 10 conf higher value).
-
-### 5.2 Security rules
-
-- Never store seed/private spend key plaintext; vault encryption (Argon2id + AES-256-GCM).
-- View-only default for seller payment detection; spend requires explicit unlock.
-- RPC bound to localhost only; auth required; random per-session token.
-- No remote node by default in Tor mode; prefer local node or trusted onion remote node. If clearnet remote node selected, show warning (IP/activity metadata leak).
-- Backup/restore flow: seed shown once, offline backup confirmation required.
-- Auto-lock wallet vault on timeout/app lock.
-- Stagenet/testnet toggle for development.
-- All payment state changes signed/audited locally.
-
-### 5.3 Practical notes
-
-- Full Monero node is heavy; offer `remote-node (warn) / local-node (advanced) / pruned-node` options.
-- `monero-wallet-rpc` version must be pinned and verified.
-- In Tor mode, wallet RPC traffic to remote node must go through SOCKS.
-- Do not mix identities: separate shop identity/wallet context optional.
-
-## 6. Tor / relay hardening and Web3 security layer
-
-### 6.1 Tor and relay hardening (recommended)
-
-- Force marketplace traffic through SOCKS5 in Tor mode; deny UDP/WebRTC/STUN.
-- Onion service for shop/bazaar endpoint.
-- Signed relay messages (ed25519), peer auth, nonce/timestamp anti-replay.
-- Rate limits / hashcash for listings/orders/messages.
-- Relay metadata minimization (no plaintext listing payloads in relay logs).
-- Self-hosted relay allowlist; no single trusted relay.
-- Connection mode indicator in UI: `Tor-only / Direct / Mixed (unsafe)`.
-
-### 6.2 Web3 for improved security (recommended, integrity-focused)
-
-Web3 is used for **integrity, identity, and attestations** — not for privacy.
-
-- **EIP-712 signatures:** listings, orders, receipts, dispute decisions can be signed by EVM keys (optional alongside ed25519).
-- **Identity anchor:** publish hash of shop profile/listing catalog to low-cost L2 (or checksum registry) as tamper-evident anchor; no PII.
-- **Attestations:** payment receipt / delivery receipt hashes anchored on-chain (optional).
-- **EVM escrow rail (optional):** smart-contract escrow for stablecoin/ETH buyers (public, auditable). Clearly labeled non-private.
-- **Do not do:** do not put XMR secrets, buyer addresses, delivery details, or PII on-chain; do not bridge XMR for "escrow".
-
-## 7. Quantum-decryption relevance and crypto-agility roadmap
-
-### 7.1 Context (honest framing)
-
-Rising concern about future cryptographically relevant quantum computers (CRQCs) affects confidence in public-key cryptography used across crypto markets. However, "quantum decryption" is not a present-day capability at scale: current quantum machines are not known to break RSA/ECDSA/Ed25519 in production. Market bearishness has multiple drivers (macro, liquidity, regulation, leverage, confidence). Quantum risk should be treated as a **credible medium/long-term engineering and migration risk**, not as proof of active mass decryption.
-
-**What a CRQC would threaten (Shor's algorithm):** RSA, finite-field Diffie-Hellman, ECDSA/secp256k1 (Bitcoin/EVM), Ed25519 (Monero/identity layers), and other discrete-log/factoring-based public-key schemes. This impacts signatures, key exchange, and any exposed public key.
-
-**What is less exposed but not immune (Grover's algorithm):** symmetric ciphers and hashes get a quadratic security reduction. AES-256 retains roughly ~128-bit quantum security margin (generally considered strong); SHA-256 preimage resistance is reduced but remains substantial. Hash outputs/keys may need larger parameters over time.
-
-### 7.2 What this means for dweb-bazaar components
-
-| Component | Current cryptography / assumption | Quantum risk | Practical posture |
-|---|---|---|---|
-| XMR payments (Monero) | Ed25519/Monero key & signature primitives; private addresses/amounts | **High long-term** if Shor-capable CRQC exists (signatures/keys). Privacy features reduce some exposure patterns but do not make Monero quantum-safe. | Track Monero protocol upgrades; use fresh subaddresses (no reuse); minimize key exposure; plan migration path. |
-| EVM identity/escrow rail (optional) | secp256k1 ECDSA (EIP-712/tx signatures) | **High** for exposed public keys; on-chain signatures are public forever. | Keep EVM rail optional/non-default; no secrets/PII on-chain; support PQ-signature migration when wallets/L2s support it. |
-| dweb identity/signatures | ed25519 (current) | **High long-term** for signature forgery if keys/public keys are targeted. | Crypto-agility: versioned signature scheme field; support hybrid/PQC signatures later. |
-| Tor/onion transport | Tor circuit/hidden-service crypto (evolving) | **Medium/High long-term** depending on Tor version/protocol. | Use latest Tor; enforce Tor mode; adopt Tor PQ/hybrid KEM when available. |
-| Vault/storage encryption | Argon2id + AES-256-GCM | **Lower** (Grover-reduced margin still acceptable for AES-256) | Keep AES-256-GCM; monitor parameter guidance; rotate secrets. |
-| Content hashes/anchors | SHA-256/512 hashes | **Medium** (Grover reduction) | Use SHA-256/512 now; support hash-agility (SHA-3/BLAKE3/longer outputs) for anchors. |
-
-### 7.3 Role dweb-bazaar can play (supporting, not magical)
-
-dweb-bazaar **cannot** claim to "solve quantum decryption" or make existing blockchains quantum-safe. Its realistic role is to be a **resilient, crypto-agile commerce layer** that reduces exposure and gives users an alternative security posture.
-
-**Critical/supporting contributions:**
-1. **Crypto-agility (core design requirement):** all signatures, key exchange, encryption, and hash anchors carry algorithm/version identifiers. This allows migration to NIST PQC/hybrid schemes (e.g., ML-KEM/Kyber for KEM, ML-DSA/Dilithium or SLH-DSA/SPHINCS+ for signatures) without redesigning the marketplace protocol.
-2. **Reduced public attack surface:** no custodial pool, no central exchange-like key honeypot, no on-chain PII/secrets, minimal on-chain anchors (hashes only). The marketplace's sensitive data is local-first and encrypted.
-3. **Defense in depth:** Tor transport + local vault + signed content + escrow state machine means compromise of one cryptographic layer does not automatically expose identity, funds metadata, and delivery data together.
-4. **No address reuse / minimal key exposure:** fresh subaddress per order; avoid publishing long-lived spend keys; view-only default. This is good hygiene now and reduces future exposure patterns.
-5. **Off-chain verified commerce:** listings/orders/receipts/disputes are verified by signatures off-chain; blockchain is used for settlement/optional anchoring, not as the source of all trust. This limits dependence on vulnerable public-ledger identity patterns.
-6. **Optional EVM rail isolation:** EVM is optional and labeled lower-privacy/higher public exposure; XMR-native flow remains primary. Users are not forced into permanently public smart-contract escrow.
-7. **Migration-ready transport:** Tor mode and onion services can adopt PQ/hybrid handshakes as Tor ships them; dweb-bazaar should not hardcode transport crypto assumptions.
-8. **User control / sovereignty:** non-custodial local keys, local node options, and signed local audit logs reduce systemic exchange/custodian risk that amplifies market shocks.
-
-### 7.4 What dweb-bazaar does NOT do
-
-- Does **not** make Monero, Bitcoin, or EVM quantum-safe.
-- Does **not** protect already-exposed on-chain public keys from a future CRQC.
-- Does **not** provide a new "quantum-proof coin" or magical encryption.
-- Does **not** eliminate market confidence/risk factors.
-- Is **not** a substitute for protocol-level PQ upgrades in Monero/Tor/EVM wallets.
-
-### 7.5 Engineering roadmap for quantum resilience
-
-- **PQC-0 (design now):** algorithm-agile message formats (`sig_alg`, `kem_alg`, `hash_alg`, `version`); key-rotation and re-signing flows.
-- **PQC-1 (prototype):** hybrid signatures for listings/orders (classical + PQ) in internal test mode; evaluate payload size/perf.
-- **PQC-2 (transport):** adopt Tor builds/features with PQ/hybrid KEM when stable; test onion-service compatibility.
-- **PQC-3 (settlement):** follow Monero and wallet-ecosystem PQ research; support upgraded wallet-rpc/protocol versions; keep escrow logic abstracted from curve-specific assumptions.
-- **PQC-4 (Web3 rail):** if EVM rail is enabled, prefer AA/wallets/L2s that support PQ or hybrid signature schemes; keep anchors hash-only.
-- **Operational:** AES-256 for at-rest encryption; no address reuse; short-lived session tokens; signed backup/rotation procedures.
-
-## 8. Threat model summary
-
-| Threat | Mitigation | Residual risk |
+| Phase | Deliverable | Exit criteria |
 |---|---|---|
-| IP leak (DNS/WebRTC/UDP) | Tor mode disables UDP/WebRTC/STUN; SOCKS enforced; leak test | Misconfiguration/user override |
-| Payment linkage/address reuse | Fresh subaddress per order; no reuse | Monero chain-analysis limits; remote node metadata |
-| Wallet node learns activity | Local/onion node preferred; warnings | Cost/UX of self-hosting node |
-| Non-delivery fraud | 2-of-3 multisig escrow + signed evidence + timeout policy | Multisig UX; arbiter collusion |
-| Operator exit scam | No operator, no custody | None at protocol level |
-| Fake reviews/Sybil | Reviews require payment/escrow proof; local weighting | Wash trading possible |
-| Spam/flooding | Hashcash, rate limits, signed packs, blocklists | Resourceful attacker |
-| Forged/tampered packs | Content hash + ed25519/EIP-712 signatures | Key compromise |
-| Arbiter collusion | Arbiter choice, reputation, transparent fee, evidence package | Open problem |
-| Seed/key theft | Encrypted vault, localhost RPC auth, auto-lock, view-only default | Endpoint malware |
-| Cross-identity linkage | Separate shop identity/wallet context | User discipline |
+| P0 — secure scaffold | Consolidate API/router; durable transactional store; validation; authentication/authorization | Restart recovery; unauthorized transitions rejected; integration tests pass |
+| P1 — verifiable commerce | Canonical objects; real signature verification; key registry; signed event log | Tamper, replay, wrong-key and invalid-transition tests pass |
+| P2 — Tor enforcement | Marketplace-scoped SOCKS transport; no direct fallback in Tor-only mode | Packet capture shows no marketplace clearnet/UDP leakage under tested scenarios |
+| P3 — payment rail | Authenticated local Monero RPC, watch-only mode, confirmation tracking | Stagenet integration tests; watch-only mode has no spend authority |
+| P4 — escrow validation | 2-of-3 multisig workflow, recovery and dispute states | Stagenet success/failure matrix and documented limitations |
+| P5 — QRCE v0 | Canonical envelope, policy registry, migration passport, hash-linked evidence | Cross-implementation vectors; parser fuzzing; downgrade/replay tests |
+| P6 — PQ prototype | ML-KEM/ML-DSA or SLH-DSA experiments using vetted implementations | Performance/size results; independent review; no production claim until approved |
+| P7 — independent evaluation | Multi-node testbed, privacy and adversarial evaluation | Reproducible benchmark report and security review |
 
-## 9. MVP execution plan
+## 8. Evaluation methodology
 
-**P1 Spec (now):** finalize this concept paper from artifact + repo reality; confirm escrow UX and wallet mode.  
-**P2 Scaffold:** create `dweb-bazaar` module in fork (`services/bazaar`, `server/api-bazaar.cjs`, UI page, docs).  
-**P3 Wallet Phase A:** `monero-wallet-rpc` adapter, view-only/watch mode, subaddress-per-order, confirmation tracker, Tor SOCKS option.  
-**P4 Escrow MVP:** 2-of-3 multisig wizard, arbiter registry, dispute package, signed order state machine, stagenet tests.  
-**P5 Tor hardening:** enforce SOCKS-only marketplace mode, onion service publish, relay signing/rate limits, leak checks.  
-**P6 Web3 integrity:** EIP-712 signatures + optional L2 identity/attestation anchor + optional EVM escrow rail.
+Use isolated local/containerized nodes and Monero stagenet, not mainnet funds. Evaluate signature creation/verification latency and message-size overhead; hybrid key-establishment latency, ciphertext/key sizes, and delivery throughput; Tor-only egress under normal, failure, restart, DNS, IPv4/IPv6, and UDP test cases; persistence and crash recovery; unauthorized transition, replay, tampering, downgrade, key rotation and revocation; QRCE parser fuzzing and cross-implementation deterministic-encoding vectors; escrow setup and dispute recovery on stagenet; and metadata exposure/equivocation under malicious-node scenarios.
 
-## 10. Evaluation plan
+Report baselines, environment, software versions, sample sizes, confidence intervals where applicable, and negative results. Do not claim performance or privacy improvements before measurement.
 
-- 20-50 containerized nodes on Monero stagenet; Tor in loop.
-- Functional: order completion, multisig setup success, dispute resolution, timeout correctness.
-- Performance: Tor vs direct latency, confirmation delay.
-- Privacy: packet capture (no clearnet in Tor mode), address-reuse audit.
-- Adversarial: spam flood, forged pack, fake review, arbiter collusion simulation.
-- Baseline: compare trust assumptions vs centralized/federated marketplace.
+## 9. Limitations and conclusion
 
-## 11. Items to verify before implementation/submission
+QRCE requires protocol review, formal analysis, and interoperability work. Crypto-agility can create downgrade risk unless policies are authenticated and monotonic. Hybrid cryptography increases message size, code complexity, and operational burden. PQ signatures do not solve cryptocurrency settlement cryptography or wallet migration. Tor cannot protect compromised endpoints or defeat all traffic correlation. A hash-linked event log does not automatically prevent equivocation. Non-custodial multisig does not eliminate arbiter trust, collusion, or usability problems. Local policy and technical friction reduce some abuse but do not guarantee lawful use.
 
-- Current Monero multisig RPC flow and wallet-rpc version compatibility.
-- FCMP++ / Monero protocol roadmap status (do not hard-claim activation).
-- Onion-service-only mode with zero UDP in chosen transports.
-- Legal/ethical review for target jurisdiction/institution.
-- Related work: OpenBazaar, RetoSwap, Bisq/Haveno lessons, Monero multisig docs, transaction proofs.
+dweb-Bazaar should be positioned as a **post-quantum migration-ready decentralized commerce protocol**, not a quantum-proof marketplace. Its defensible contribution is a crypto-agile commerce layer with verifiable objects, carefully scoped privacy controls, an isolated settlement interface, and a researchable migration mechanism. QRCE is the proposed differentiator. The immediate engineering priority is to make the existing scaffold truthful, durable, authenticated, and testable before real users or funds are involved.
+
+## References
+
+1. NIST, [FIPS 203: ML-KEM](https://csrc.nist.gov/pubs/fips/203/final), 2024.
+2. NIST, [FIPS 204: ML-DSA](https://csrc.nist.gov/pubs/fips/204/final), 2024.
+3. NIST, [FIPS 205: SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final), 2024.
+4. NIST, [IR 8547: Transition to Post-Quantum Cryptography Standards](https://csrc.nist.gov/pubs/ir/8547/final), October 2026.
+5. Tor Project, [Proposal 355: Revisiting post-quantum circuit-extension handshakes](https://spec.torproject.org/proposals/355-revisiting-pq.html), informational proposal, 2025.
+6. Monero Research Lab, [Issue #167: Fully post-quantum Monero](https://github.com/monero-project/research-lab/issues/167), opened 5 December 2026; research discussion, not an implemented upgrade.
+7. Ethereum, [EIP-712](https://eips.ethereum.org/EIPS/eip-712), 2017.
+8. dweb project repository, [Awaiswilll/dweb](https://github.com/Awaiswilll/dweb), branch dweb-bazaar, inspected 11 December 2026.
