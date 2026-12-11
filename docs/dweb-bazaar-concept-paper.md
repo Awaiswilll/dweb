@@ -253,3 +253,14 @@ dweb-bazaar **cannot** claim to "solve quantum decryption" or make existing bloc
 - Onion-service-only mode with zero UDP in chosen transports.
 - Legal/ethical review for target jurisdiction/institution.
 - Related work: OpenBazaar, RetoSwap, Bisq/Haveno lessons, Monero multisig docs, transaction proofs.
+
+
+## v0.4 Prototype Update (2026-05-08)
+
+- Merged store tabs into a single **My dweb store** GUI.
+- Added demo digital-goods listings with visible **XMR price tags** and escrow-required labels.
+- Added **XMR Wallet integration** sidebar panel and `/api/wallet/status` API.
+- Installed Monero CLI/RPC locally on the test system (`monero-wallet-rpc`, `monero-wallet-cli`, v0.18.5.5) and detected it from the app.
+- Wallet GUI is status-only: no seeds, spend keys, balances, or remote-node credentials are exposed.
+- Local hosted test: `http://localhost:49737` (dweb server serving GUI + API).
+- Security posture shown in GUI: 2-of-3 Monero multisig escrow, Tor-first transport, signed crypto-agile records, no on-chain PII/secrets, CAET-QC hash-chained escrow transcript + PQ canary signatures.
