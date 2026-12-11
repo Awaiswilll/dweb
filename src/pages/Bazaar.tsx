@@ -40,36 +40,36 @@ export default function Bazaar() {
         </p>
       </div>
 
+      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom: 14 }}>
+        <h2 style={{ margin: 0, fontSize: 22 }}>Products</h2>
+        <span style={{ fontSize: 12, color: '#f0c674', background:'#2a2416', border:'1px solid #4a3f22', padding:'4px 10px', borderRadius:999 }}>Demo products</span>
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginBottom: 22 }}>
         {demo.map(l => (
           <div key={l.id} style={{ background: '#141a20', border: '1px solid #2a3440', borderRadius: 14, padding: 18 }}>
-            <div style={{ fontSize: 12, color: '#93a4b5', marginBottom: 8 }}>{l.seller}</div>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom: 8 }}>
+              <div style={{ fontSize: 12, color: '#93a4b5' }}>{l.seller}</div>
+              <span style={{ fontSize: 11, color:'#f0c674', background:'#2a2416', padding:'2px 8px', borderRadius:999, border:'1px solid #4a3f22' }}>DEMO</span>
+            </div>
             <h3 style={{ margin: '0 0 8px 0' }}>{l.title}</h3>
             <p style={{ margin: '0 0 14px 0', opacity: 0.82, lineHeight: 1.5, minHeight: 44 }}>{l.description}</p>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ color: '#f0c674' }}>{l.priceXmr} XMR</strong>
+              <strong style={{ color: '#f0c674', fontSize: 16 }}>{l.priceXmr} XMR</strong>
               <span style={{ fontSize: 12, color: '#9be3b8' }}>{l.escrowRequired ? 'Escrow required' : ''}</span>
             </div>
           </div>
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-        <div style={{ background: '#141a20', border: '1px solid #2a3440', borderRadius: 14, padding: 18 }}>
-          <h3 style={{ marginTop: 0 }}>Security posture</h3>
-          <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8, opacity: 0.9 }}>
-            <li>2-of-3 Monero multisig escrow (buyer/seller/arbiter)</li>
-            <li>Tor-first transport (no UDP/WebRTC in Tor mode)</li>
-            <li>Signed listings/orders/receipts (crypto-agile)</li>
-            <li>No on-chain PII or secrets</li>
-            <li><strong>CAET-QC</strong>: hash-chained escrow transcript + PQ canary signatures</li>
-          </ul>
-        </div>
-        <div style={{ background: '#141a20', border: '1px solid #2a3440', borderRadius: 14, padding: 18 }}>
-          <h3 style={{ marginTop: 0 }}>Store status</h3>
-          <p style={{ marginTop: 0, opacity: 0.8 }}>Marketplace module status (public-safe):</p>
-          <pre style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 12, color: '#b9c7d6' }}>{JSON.stringify(status ? { ok: status.ok, module: status.module, status: status.status, escrow: status.escrow, transport: status.transport, web3: status.web3, quantum: status.quantum } : null, null, 2)}</pre>
-        </div>
+      <div style={{ background: '#141a20', border: '1px solid #2a3440', borderRadius: 14, padding: 18, maxWidth: 760 }}>
+        <h3 style={{ marginTop: 0 }}>Security posture</h3>
+        <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8, opacity: 0.9 }}>
+          <li>2-of-3 Monero multisig escrow (buyer/seller/arbiter)</li>
+          <li>Tor-first transport (no UDP/WebRTC in Tor mode)</li>
+          <li>Signed listings/orders/receipts (crypto-agile)</li>
+          <li>No on-chain PII or secrets</li>
+          <li><strong>CAET-QC</strong>: hash-chained escrow transcript + PQ canary signatures</li>
+        </ul>
       </div>
     </div>
   );
