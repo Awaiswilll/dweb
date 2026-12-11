@@ -13,13 +13,14 @@ import type { View } from "./types";
 
 import P2PTransfer from "./views/P2PTransfer";
 import Bazaar from "./pages/Bazaar";
+import WalletView from "./pages/Wallet";
 import {
   Plus, Radio, RefreshCw, Wifi,
 } from "lucide-react";
 
 function AppContent() {
   const { addNotification } = useNotifications();
-  const [currentView, setCurrentView] = useState<View>("dashboard");
+  const [currentView, setCurrentView] = useState<View>("bazaar");
   const [browserUrl, setBrowserUrl] = useState<string>("");
   const [browserNavId, setBrowserNavId] = useState(0);
   const [serverStatus, setServerStatus] = useState<string>("checking");
@@ -82,6 +83,9 @@ function AppContent() {
       case "docs": return <Docs />;
       case "settings": return <Settings />;
       case "p2p-transfer": return <P2PTransfer />;
+      case "bazaar": return <Bazaar />;
+      case "wallet": return <WalletView />;
+      default: return <Bazaar />;
     }
   };
 

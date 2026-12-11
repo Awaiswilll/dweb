@@ -22,6 +22,9 @@ export default function Bazaar() {
     { id: 'demo-1', title: 'AI Knowledge Pack', description: 'Signed digital knowledge bundle delivered P2P over dweb.', priceXmr: '0.015', seller: 'awais.dweb', escrowRequired: true },
     { id: 'demo-2', title: 'Secure Agent Workflow', description: 'Automation workflow package with verifiable receipt.', priceXmr: '0.025', seller: 'awais.dweb', escrowRequired: true },
     { id: 'demo-3', title: 'Private .dweb Site Template', description: 'Static site template for Tor-first publishing.', priceXmr: '0.010', seller: 'awais.dweb', escrowRequired: true },
+    { id: 'demo-4', title: 'Threat Model Starter Kit', description: 'Editable threat-model templates for P2P apps.', priceXmr: '0.008', seller: 'awais.dweb', escrowRequired: true },
+    { id: 'demo-5', title: 'Tor-First Deploy Guide', description: 'Step-by-step onion service + SOCKS hardening guide.', priceXmr: '0.012', seller: 'awais.dweb', escrowRequired: true },
+    { id: 'demo-6', title: 'CAET-QC Escrow Blueprint', description: 'Crypto-agile escrow transcript spec with PQ canary fields.', priceXmr: '0.020', seller: 'awais.dweb', escrowRequired: true },
   ];
 
   return (
@@ -30,9 +33,9 @@ export default function Bazaar() {
         <div style={{ display: 'inline-block', padding: '6px 10px', borderRadius: 999, background: '#1f3a2f', color: '#9be3b8', fontSize: 12, marginBottom: 10 }}>
           dweb-bazaar • Tor-first • Non-custodial • Escrow required
         </div>
-        <h1 style={{ margin: '0 0 8px 0', fontSize: 36 }}>My dweb bazaar store</h1>
+        <h1 style={{ margin: '0 0 8px 0', fontSize: 36 }}>My dweb store</h1>
         <p style={{ margin: 0, opacity: 0.88, maxWidth: 820, lineHeight: 1.6 }}>
-          A privacy-preserving P2P store for lawful digital goods. Listings are signed, delivery is P2P, and settlement is designed for 2-of-3 Monero multisig escrow.
+          My static dweb store for lawful digital goods. Listings are signed, delivery is P2P, and settlement is designed for 2-of-3 Monero multisig escrow.
           <strong> CAET-QC</strong> (Crypto-Agile Escrow Transcript with Quantum Canaries) keeps escrow evidence hash-chained and migration-ready for post-quantum signatures.
         </p>
       </div>

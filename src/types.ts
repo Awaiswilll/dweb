@@ -337,7 +337,7 @@ export const githubApi = {
 
 /* ─── App View Type ────────────────────────────────────────── */
 
-export type View = "dashboard" | "browser" | "ai-agent" | "domains" | "repositories" | "settings" | "integrations" | "docs" | "p2p-transfer" | "bazaar";
+export type View = "dashboard" | "browser" | "ai-agent" | "domains" | "repositories" | "settings" | "integrations" | "docs" | "p2p-transfer" | "bazaar" | "wallet";
 
 /* ─── P2P Network Types ──────────────────────────────────── */
 

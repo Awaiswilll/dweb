@@ -14,6 +14,7 @@ const { registerRoutes: registerOllamaRoutes } = require("./api-ollama.cjs");
 const { registerRoutes: registerServiceRoutes } = require("./api-services.cjs");
 const { registerRoutes: registerDomainRoutes } = require("./api-domain.cjs");
 const { registerRoutes: registerBazaarRoutes } = require("./api-bazaar.cjs");
+const { registerRoutes: registerWalletRoutes } = require("./api-wallet.cjs");
 
 // ─── Lightweight Router ────────────────────────────────────────────────────────
 
@@ -73,6 +74,7 @@ function createRouter() {
   registerServiceRoutes(router);
   registerDomainRoutes(router);
   registerBazaarRoutes(router);
+  registerWalletRoutes(router);
   return router;
 }
 
