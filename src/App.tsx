@@ -12,6 +12,7 @@ import Docs from "./views/Docs";
 import type { View } from "./types";
 
 import P2PTransfer from "./views/P2PTransfer";
+import Bazaar from "./pages/Bazaar";
 import {
   Plus, Radio, RefreshCw, Wifi,
 } from "lucide-react";

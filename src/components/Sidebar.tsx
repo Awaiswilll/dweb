@@ -1,4 +1,4 @@
-import { Globe, Gauge, Bot, Settings, Menu, Network, Zap, BookOpen, Wifi } from "lucide-react";
+import { Globe, Gauge, Bot, Settings, Menu, Network, Zap, BookOpen, Wifi, ShoppingBag } from "lucide-react";
 import { useState, useEffect } from "react";
 import type { View } from "../types";
 
@@ -20,6 +20,7 @@ const navItems: { id: View; label: string; icon: React.ReactNode; badge?: string
   { id: "browser", label: "Browser", icon: <Globe size={20} /> },
   { id: "ai-agent", label: "AI Agent", icon: <Bot size={20} /> },
   { id: "domains", label: "Domains", icon: <Network size={20} /> },
+  { id: "bazaar", label: "Bazaar", icon: <ShoppingBag size={20} /> },
   { id: "docs", label: "Docs", icon: <BookOpen size={20} /> },
   { id: "settings", label: "Settings", icon: <Settings size={20} /> },
 ];
