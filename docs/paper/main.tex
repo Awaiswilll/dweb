@@ -32,11 +32,11 @@
 \maketitle
 
 \begin{abstract}
-Peer-to-peer (P2P) marketplaces reduce platform custody and censorship risk, but they still require verifiable evidence for escrow, delivery, and dispute resolution. Existing decentralized marketplace designs primarily address payment or transport privacy, while leaving escrow evidence as an implementation detail with static cryptographic assumptions. This creates a migration problem: if signature schemes or hash policies must change---for example under post-quantum (PQ) standardization---previously recorded marketplace evidence may become difficult to validate, re-sign, or audit consistently.
+Peer-to-peer (P2P) marketplaces reduce platform custody and censorship risk, but they still require verifiable evidence for escrow, delivery, and dispute resolution. Most decentralized marketplace designs focus on payment or transport privacy while treating escrow evidence as an implementation detail with static cryptographic assumptions. This is increasingly dangerous under \emph{harvest-now, decrypt-later} (HNDL) pressure: adversaries can capture signed transcripts, key material, or encrypted delivery metadata today and exploit future quantum advances against legacy public-key cryptography. The result is a migration problem: once evidence is recorded with non-agile cryptography, later validation, re-signing, and dispute audit become fragile.
 
-This paper introduces \textbf{CAET-QC} (\textbf{C}rypto-\textbf{A}gile \textbf{E}scrow \textbf{T}ranscript with \textbf{Q}uantum \textbf{C}anaries), a tamper-evident, append-only escrow transcript designed for cryptographic migration. CAET-QC represents each marketplace event as a canonicalized payload with an explicit hash algorithm, previous-hash link, key identifier, algorithm identifier, and one or more signature slots. The ``quantum canary'' mechanism attaches hybrid classical+PQ signatures to high-value events, enabling policy-driven migration from classical acceptance to hybrid or PQ-required verification without rewriting the transcript model.
+This paper introduces \textbf{CAET-QC} (\textbf{C}rypto-\textbf{A}gile \textbf{E}scrow \textbf{T}ranscript with \textbf{Q}uantum \textbf{C}anaries), a tamper-evident, append-only escrow transcript designed as a \emph{present-hardware} migration shortcut. CAET-QC represents each marketplace event as a canonicalized payload with an explicit hash algorithm, previous-hash link, key identifier, algorithm identifier, and one or more signature slots. The ``quantum canary'' mechanism attaches hybrid classical+post-quantum (PQ) signatures to high-value events, enabling policy-driven migration from classical acceptance to hybrid or PQ-required verification without rewriting the transcript model or requiring quantum hardware.
 
-We instantiate CAET-QC in \textbf{dweb-bazaar}, a privacy-preserving marketplace module built on \textbf{dweb}, a P2P self-domain hosting OS. The prototype combines signed listings/orders, a 2-of-3 Monero multisig escrow state machine, Tor-first transport assumptions, non-custodial XMR wallet integration, and local GUI/API surfaces for store and wallet status. The implementation is a P0 scaffold: it validates the transcript model, cryptographic agility hooks, and local system integration, but it does not claim production readiness, real Monero multisig RPC completion, or quantum safety for underlying payment networks. The main research contribution is a deployable evidence-layer pattern that makes P2P escrow workflows auditable now and migration-ready as cryptographic requirements evolve.
+We instantiate CAET-QC in \textbf{dweb-bazaar}, a privacy-preserving marketplace module built on \textbf{dweb}, a P2P self-domain hosting OS. The prototype combines signed listings/orders, a 2-of-3 Monero multisig escrow state machine, Tor-first transport assumptions, non-custodial XMR wallet integration, and local GUI/API surfaces for store and wallet status. We also evaluate quantum-defense options (QRNG, hybrid signatures, QKD, quantum signatures, quantum money, quantum-secured custody, AI-tuned hybrids) against a practical constraint: public verification must remain possible on present classical hardware. The implementation is a P0 scaffold: it validates the transcript model, cryptographic agility hooks, and local system integration, but it does not claim production readiness, real Monero multisig RPC completion, or quantum safety for underlying payment networks.
 \end{abstract}
 
 \noindent\textbf{Keywords:} dweb, peer-to-peer marketplace, escrow transcript, crypto-agility, post-quantum cryptography, Monero multisig, Tor, verifiable evidence
@@ -47,6 +47,8 @@ Digital marketplaces ordinarily concentrate identity, payment, content, and disp
 \textbf{dweb} is a P2P self-domain hosting OS that provides the substrate for this work \cite{dweb}. It combines local-first services, peer identity, \texttt{.dweb} domain registration/binding, browser-based UI, and self-hosted runtime components. The goal of dweb is to make personal and community infrastructure operable without dependence on a central hosting platform. \textbf{dweb-bazaar} extends this substrate into a privacy-preserving marketplace for lawful digital goods and services.
 
 The central research problem addressed here is not merely how to add payments to a P2P marketplace. It is how to record escrow evidence so that it remains \emph{verifiable, tamper-evident, minimally disclosing, and cryptographically migratable}. This problem becomes more acute under long-lived disputes and post-quantum transition planning. NIST has standardized ML-KEM, ML-DSA, and SLH-DSA as PQ cryptographic primitives \cite{nist-pqc,nist-fips203,nist-fips204,nist-fips205}, while quantum algorithms such as Shor's and Grover's motivate migration planning for public-key and symmetric security margins respectively \cite{shor,grover}. A marketplace that hard-codes one signature or hash assumption into its escrow log makes future verification and policy migration costly.
+
+The quantum threat to legacy encryption is not only a future decryption event; it is also a present records problem. Escrow transcripts, signed receipts, delivery commitments, and encrypted metadata may be captured now and audited years later. If those records depend on legacy-only signatures or non-agile formats, an attacker or a future verifier faces a break-once/run-everywhere failure: one broken assumption invalidates confidence in the whole evidence trail. CAET-QC addresses this by making cryptographic assumptions explicit, versioned, and replaceable on present hardware.
 
 We propose \textbf{CAET-QC}, a Crypto-Agile Escrow Transcript with Quantum Canaries. CAET-QC treats escrow evidence as a first-class, versioned data structure. Every event is hash-linked to its predecessor, canonically serialized, signed under an explicit algorithm, and capable of carrying additional PQ canary signatures. The canary is not a claim that the whole system is quantum-safe; it is a controlled mechanism for observing, testing, and enforcing cryptographic migration.
 
@@ -74,6 +76,33 @@ Shor's algorithm threatens widely deployed public-key systems based on integer f
 
 \subsection{Gap}
 The gap addressed by CAET-QC is the absence of a lightweight, marketplace-specific, crypto-agile escrow transcript that: (a) records escrow events as tamper-evident evidence; (b) supports multiple signatures and algorithm identifiers; (c) enables hybrid PQ canaries; and (d) avoids placing sensitive commercial or identity data on-chain.
+
+\section{Present-Hardware Quantum Defense Design Space}
+The term ``quantumising crypto'' can mean two different things: using quantum physics as a defense, or making classical systems resilient to quantum attacks. For a public P2P marketplace, the decisive constraint is \emph{public verifiability on present classical hardware}. Buyers, sellers, arbiters, and auditors must be able to verify evidence without specialized quantum links or quantum memory. Table~\ref{tab:quantum-design-space} evaluates candidate ideas against this constraint.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Quantum-defense design space evaluated for public P2P escrow evidence.}
+\label{tab:quantum-design-space}
+\begin{tabular}{@{}L{3.0cm}L{2.1cm}L{2.2cm}L{6.1cm}@{}}
+\toprule
+\rowcolor{purple!8}
+\textbf{Idea} & \textbf{Present hardware} & \textbf{Public classical verify} & \textbf{Role in CAET-QC / dweb-bazaar} \\
+\midrule
+QRNG entropy & Yes (available now) & Yes & Use for nonces, key generation, and arbiter-selection randomness; reduces weak-RNG failure but does not replace PQ signatures. \\
+Hybrid signatures (classical+PQ, quantum-seeded) & Yes (software) & Yes & Core CAET-QC mechanism: multiple independent signature slots over one transcript digest; attacker must break required schemes. \\
+QKD node links & No (special links) & N/A (channel security) & Useful for private validator/custodian links; not suitable as primary public escrow evidence mechanism. \\
+Quantum digital signatures & No (quantum channels) & No & Not viable for open, permissionless verification; conflicts with public auditability. \\
+Quantum money/tokens & No (fragile states) & No & Long-term research only; unsuitable for P2P marketplace receipts and disputes. \\
+Quantum-secured custody vaults & Partial (institutional) & Yes for ledger proof & Relevant for exchanges/custodians; CAET-QC can record custody attestations but remains non-custodial by default. \\
+AI-tuned hybrid design & Yes (software) & Yes & Use for parameter selection, attack simulation, and policy tuning; not a cryptographic security proof. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Present-Hardware Shortcut}
+The evaluation leads to a practical shortcut: deploy \emph{crypto-agile, hybrid-verifiable evidence now} on ordinary hardware, while keeping interfaces ready for stronger PQ algorithms and future quantum-secured infrastructure. CAET-QC implements this shortcut by (i) making signature/hash algorithms explicit, (ii) allowing multiple signatures per event, (iii) attaching PQ canary signatures to high-value escrow transitions, and (iv) requiring no quantum channel for verification. Quantum randomness can strengthen key/nonce generation immediately; QKD and quantum signatures may protect private infrastructure later, but they are not prerequisites for public transcript verification.
 
 \section{System Overview: dweb-bazaar}
 dweb-bazaar is the reference system used to evaluate CAET-QC. It is a module inside dweb, not a separate centralized marketplace service. The design goal is to preserve the local-first and P2P properties of dweb while adding commerce-specific workflows.
@@ -155,14 +184,14 @@ CAET-QC computes $h(p_i)$ over a deterministic canonical serialization of the pa
 This makes event omission, reordering, or payload modification detectable. The implementation uses deterministic JSON serialization and supports SHA-256, SHA-512, and SHA3-512 identifiers for agility \cite{nist-pqc}. For interoperability hardening, a strict canonicalization profile (e.g., JSON Canonicalization Scheme) is a planned production requirement.
 
 \subsection{Quantum Canaries}
-A quantum canary is an additional PQ signature attached to selected events before PQ verification is mandatory. The policy is:
+A quantum canary is an additional PQ signature attached to selected events before PQ verification is mandatory. The mechanism is deliberately a present-hardware shortcut: it uses software-verifiable signatures and ordinary compute, not quantum communication channels. The policy is:
 \begin{itemize}[leftmargin=*]
-  \item \textbf{P0 (now):} accept classical signature (Ed25519) where configured; record \texttt{sig\_alg} and \texttt{key\_id}; support canary slots.
-  \item \textbf{P1 (hybrid):} attach Ed25519 + ML-DSA canary for high-value transitions (funded, delivered, release, dispute resolution) \cite{nist-fips204}.
-  \item \textbf{P2 (policy migration):} require hybrid verification for escrow-critical events after trigger conditions.
+  \item \textbf{P0 (now):} accept classical signature (Ed25519) where configured; record \texttt{sig\_alg} and \texttt{key\_id}; support canary slots; use high-entropy RNG/QRNG sources where available for nonces and key generation.
+  \item \textbf{P1 (hybrid):} attach Ed25519 + ML-DSA canary for high-value transitions (funded, delivered, release, dispute resolution) \cite{nist-fips204}; an attacker must break all required schemes.
+  \item \textbf{P2 (policy migration):} require hybrid verification for escrow-critical events after trigger conditions; re-sign or dual-anchor historical manifests.
   \item \textbf{P3 (PQ-default):} allow PQ-primary policies, with SLH-DSA available as a conservative hash-based fallback where appropriate \cite{nist-fips205}.
 \end{itemize}
-This gives operators a measurable migration path: canary verification success rate, key-rotation readiness, and transcript re-verification can be tested before hard cutover.
+This gives operators a measurable migration path: canary verification success rate, key-rotation readiness, and transcript re-verification can be tested before hard cutover. Importantly, every verification step remains classically executable on commodity hardware.
 
 \begin{figure}[H]
 \centering
@@ -267,7 +296,7 @@ The migration roadmap (Figure~\ref{fig:roadmap}) is intentionally conservative. 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{images/fig4-quantum-roadmap.png}
-\caption{Quantum-resilience roadmap. CAET-QC supports phased migration: classical baseline, hybrid PQ canaries, policy-enforced hybrid verification, and PQ-default policies where ecosystems permit.}
+\caption{Present-hardware quantum-resilience roadmap. CAET-QC starts with classically verifiable crypto-agility and hybrid PQ canaries on commodity hardware; quantum-hardware defenses remain optional infrastructure, not a verification prerequisite.}
 \label{fig:roadmap}
 \end{figure}
 
@@ -311,8 +340,11 @@ A full evaluation should be run on Monero stagenet with 20--50 containerized nod
 \subsection{Why CAET-QC Is the Main Research Impact}
 The dweb-bazaar marketplace is useful as a system context, but the transferable contribution is CAET-QC. Many systems can implement escrow payments; fewer provide a migration-aware evidence format for escrow decisions. CAET-QC separates \emph{evidence integrity and cryptographic policy} from \emph{payment rail and UI}. This means the same transcript pattern can be applied to other P2P commerce or coordination systems where events must remain auditable across algorithm transitions.
 
+\subsection{Present-Hardware Shortcut Versus Quantum-Hardware Defenses}
+The design-space evaluation (Table~\ref{tab:quantum-design-space}) shows why CAET-QC is a practical shortcut. Quantum key distribution, quantum digital signatures, and quantum money may offer strong physics-based properties, but they require specialized channels, hardware, or fragile quantum states and do not fit open public verification today. In contrast, QRNG entropy, hybrid classical+PQ signatures, hash-chained commitments, and policy-driven re-signing run on present hardware and remain verifiable by ordinary participants. CAET-QC therefore uses quantum-aware defenses where they are deployable now, while keeping extension points for future quantum-secured custody or QKD-protected infrastructure.
+
 \subsection{Quantum-Resilience Claim Boundary}
-The paper makes a narrow claim: CAET-QC improves \emph{crypto-agility and evidence survivability} under cryptographic migration. It does not claim that the system is quantum-proof. A PQ signature on a transcript does not protect a classical Monero key, a compromised endpoint, or a network-layer deanonymization event. The correct framing is defense-in-depth and migration readiness.
+The paper makes a narrow claim: CAET-QC improves \emph{crypto-agility and evidence survivability} under cryptographic migration. It does not claim that the system is quantum-proof. A PQ signature on a transcript does not protect a classical Monero key, a compromised endpoint, or a network-layer deanonymization event. The correct framing is defense-in-depth and migration readiness on present hardware.
 
 \subsection{Limitations}
 \begin{itemize}[leftmargin=*]
@@ -339,7 +371,7 @@ PORT=49737 RELAY_PORT=49736 TCP_PORT=49738 node server/index.cjs
 The paper was compiled with Tectonic. Figures were generated as publication-style diagrams and GUI screenshots from the running prototype.
 
 \section{Conclusion}
-This paper introduced CAET-QC, a Crypto-Agile Escrow Transcript with Quantum Canaries, and instantiated it in dweb-bazaar on the dweb P2P hosting substrate. The central idea is to treat escrow evidence as a versioned, hash-chained, algorithm-agile transcript whose verification policy can evolve. Quantum canaries provide a practical path from classical signatures to hybrid post-quantum verification for high-value marketplace events. The prototype demonstrates local feasibility of the transcript model, non-custodial XMR integration posture, and store/wallet GUI surfaces. The remaining work is operational: complete multisig RPC flows, enforce Tor-only transport, integrate production PQ signing libraries, and evaluate the system under adversarial stagenet conditions.
+This paper introduced CAET-QC, a Crypto-Agile Escrow Transcript with Quantum Canaries, and instantiated it in dweb-bazaar on the dweb P2P hosting substrate. Motivated by the quantum threat to legacy encryption and harvest-now-decrypt-later exposure of recorded evidence, CAET-QC treats escrow evidence as a versioned, hash-chained, algorithm-agile transcript whose verification policy can evolve on present hardware. Quantum canaries provide a practical shortcut from classical signatures to hybrid post-quantum verification for high-value marketplace events, while preserving public classical verifiability. The prototype demonstrates local feasibility of the transcript model, non-custodial XMR integration posture, and store/wallet GUI surfaces. The remaining work is operational: complete multisig RPC flows, enforce Tor-only transport, integrate production PQ signing libraries, add QRNG-backed key/nonce sources where available, and evaluate the system under adversarial stagenet conditions.
 
 \begin{thebibliography}{99}
 
