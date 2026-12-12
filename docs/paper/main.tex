@@ -13,277 +13,333 @@
 \usepackage{float}
 \usepackage{caption}
 \usepackage{xcolor}
+\usepackage{listings}
 \geometry{margin=1in}
 \hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible,keepspaces=true}
 
-\title{dweb-bazaar: A Privacy-Preserving Peer-to-Peer Marketplace Module for dweb\\\large Concept Paper (Revised v0.4) with Escrow, Tor Hardening, Web3 Integrity, and Quantum-Resilience Roadmap}
-\author{Muhammad Awais Javed\\GM R\&D, Bahria Innovation \& Incubation Center (BIC), Bahria University, Islamabad\\\texttt{awaiswill@gmail.com} \and Project: \url{https://github.com/Awaiswilll/dweb} (branch: \texttt{dweb-bazaar})}
-\date{2026-05-08 (Revised v0.4: P0 crypto-agility implementation)}
+\title{CAET-QC: Crypto-Agile Escrow Transcripts with Quantum Canaries for Privacy-Preserving Peer-to-Peer Marketplaces on dweb}
+\author{Muhammad Awais Javed\\GM R\&D, Bahria Innovation (BIC), Bahria University, Islamabad, Pakistan\\\texttt{awaisjaved.bic@bahria.edu.pk}}
+\date{May 2026\\\small Research Paper --- Prototype and Security Architecture (v0.4)}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Centralized e-commerce platforms impose custodial, censorship, metadata, and de-platforming risks. Existing peer-to-peer market designs improved decentralization but faced usability, trust, and operational-security challenges. This concept paper proposes \textbf{dweb-bazaar}, a non-custodial marketplace module built on existing \texttt{dweb} primitives (identity/peers, \texttt{.dweb} domains, publish flow, file share, Tor toggle, and relay). The MVP design requires escrow: a 2-of-3 Monero multisig flow (buyer/seller/arbiter) coordinated through a local \texttt{monero-wallet-rpc} adapter. Wallet Phase A is non-custodial (view-only default, fresh subaddress per order, local/RPC integration). The network layer is Tor-first with SOCKS enforcement, onion services, and relay hardening. Web3 is used narrowly for integrity (EIP-712 signatures and optional L2 hash/attestation anchors), with no on-chain PII, no on-chain secrets, and no Monero bridge for escrow. The paper also assesses the system's realistic role under rising quantum-decryption concern: not a quantum-proof replacement for existing chains, but a crypto-agile, defense-in-depth architecture that reduces exposure and supports post-quantum migration.
+Peer-to-peer (P2P) marketplaces reduce platform custody and censorship risk, but they still require verifiable evidence for escrow, delivery, and dispute resolution. Existing decentralized marketplace designs primarily address payment or transport privacy, while leaving escrow evidence as an implementation detail with static cryptographic assumptions. This creates a migration problem: if signature schemes or hash policies must change---for example under post-quantum (PQ) standardization---previously recorded marketplace evidence may become difficult to validate, re-sign, or audit consistently.
+
+This paper introduces \textbf{CAET-QC} (\textbf{C}rypto-\textbf{A}gile \textbf{E}scrow \textbf{T}ranscript with \textbf{Q}uantum \textbf{C}anaries), a tamper-evident, append-only escrow transcript designed for cryptographic migration. CAET-QC represents each marketplace event as a canonicalized payload with an explicit hash algorithm, previous-hash link, key identifier, algorithm identifier, and one or more signature slots. The ``quantum canary'' mechanism attaches hybrid classical+PQ signatures to high-value events, enabling policy-driven migration from classical acceptance to hybrid or PQ-required verification without rewriting the transcript model.
+
+We instantiate CAET-QC in \textbf{dweb-bazaar}, a privacy-preserving marketplace module built on \textbf{dweb}, a P2P self-domain hosting OS. The prototype combines signed listings/orders, a 2-of-3 Monero multisig escrow state machine, Tor-first transport assumptions, non-custodial XMR wallet integration, and local GUI/API surfaces for store and wallet status. The implementation is a P0 scaffold: it validates the transcript model, cryptographic agility hooks, and local system integration, but it does not claim production readiness, real Monero multisig RPC completion, or quantum safety for underlying payment networks. The main research contribution is a deployable evidence-layer pattern that makes P2P escrow workflows auditable now and migration-ready as cryptographic requirements evolve.
 \end{abstract}
 
-\noindent\textbf{Keywords:} dweb, peer-to-peer marketplace, Monero, multisig escrow, Tor, onion services, Web3 attestations, crypto-agility, post-quantum migration.
+\noindent\textbf{Keywords:} dweb, peer-to-peer marketplace, escrow transcript, crypto-agility, post-quantum cryptography, Monero multisig, Tor, verifiable evidence
 
-\section{Scope, Ethics, and Goals}
-\textbf{Scope.} dweb-bazaar targets lawful digital goods and services exchanged between peers: knowledge packs, AI-agent services, hosted \texttt{.dweb} sites, compute, files, and software licenses. Physical-goods logistics and illicit categories are out of scope.
+\section{Introduction}
+Digital marketplaces ordinarily concentrate identity, payment, content, and dispute state in a platform-operated backend. This simplifies user experience but creates privacy, censorship, custody, and single-point-of-failure risks. Peer-to-peer (P2P) alternatives can reduce these risks by moving hosting, identity, and settlement closer to users. However, removing a central operator does not remove the need for trust: buyers, sellers, and arbiters still need evidence that an offer was made, an order was accepted, funds were escrowed, goods were delivered, and a release or dispute decision followed an agreed policy.
 
-\textbf{v0.3 update.} This revision added a P0 implementation on the \texttt{dweb-bazaar} branch: crypto-agile envelopes, hash-chained escrow transcript events (CAET-QC scaffold), ed25519 verification hooks with PQ signature slots, and hardened Monero RPC adapter guardrails.
+\textbf{dweb} is a P2P self-domain hosting OS that provides the substrate for this work \cite{dweb}. It combines local-first services, peer identity, \texttt{.dweb} domain registration/binding, browser-based UI, and self-hosted runtime components. The goal of dweb is to make personal and community infrastructure operable without dependence on a central hosting platform. \textbf{dweb-bazaar} extends this substrate into a privacy-preserving marketplace for lawful digital goods and services.
 
-\textbf{v0.4 update.} The prototype now includes a merged \textbf{My dweb store} GUI (demo lawful digital-goods listings with visible XMR price tags and escrow labels), a sidebar \textbf{XMR Wallet integration} panel, and a local Monero CLI/RPC detection API (\texttt{/api/wallet/status}). On the test system, Monero CLI/RPC (\texttt{monero-wallet-rpc}, \texttt{monero-wallet-cli}, v0.18.5.5) was installed locally and detected by the app; the GUI exposes integration status only (no seeds, spend keys, balances, or remote-node credentials). The local test instance runs at \texttt{http://localhost:49737}.
+The central research problem addressed here is not merely how to add payments to a P2P marketplace. It is how to record escrow evidence so that it remains \emph{verifiable, tamper-evident, minimally disclosing, and cryptographically migratable}. This problem becomes more acute under long-lived disputes and post-quantum transition planning. NIST has standardized ML-KEM, ML-DSA, and SLH-DSA as PQ cryptographic primitives \cite{nist-pqc,nist-fips203,nist-fips204,nist-fips205}, while quantum algorithms such as Shor's and Grover's motivate migration planning for public-key and symmetric security margins respectively \cite{shor,grover}. A marketplace that hard-codes one signature or hash assumption into its escrow log makes future verification and policy migration costly.
 
-\textbf{Operator model.} The software is open source and non-custodial. No party operates a central market, holds funds, or moderates content globally. Each node applies local listing and relay policy.
+We propose \textbf{CAET-QC}, a Crypto-Agile Escrow Transcript with Quantum Canaries. CAET-QC treats escrow evidence as a first-class, versioned data structure. Every event is hash-linked to its predecessor, canonically serialized, signed under an explicit algorithm, and capable of carrying additional PQ canary signatures. The canary is not a claim that the whole system is quantum-safe; it is a controlled mechanism for observing, testing, and enforcing cryptographic migration.
 
-\textbf{Dual-use statement.} Privacy infrastructure can be misused. Section~\ref{sec:threat} states residual risks and limits of technical controls.
+\subsection{Contributions}
+The paper makes the following contributions:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{CAET-QC transcript model:} a crypto-agile, hash-chained escrow evidence format with explicit algorithm identifiers, key identifiers, signature slots, and verification rules for P2P marketplace events.
+  \item \textbf{Quantum canary migration mechanism:} a hybrid-signature policy for high-value escrow events that supports gradual migration from classical to post-quantum verification without changing the transcript abstraction.
+  \item \textbf{dweb-bazaar instantiation:} a privacy-preserving marketplace architecture on dweb that combines signed listings/orders, 2-of-3 Monero multisig escrow workflow, Tor-first transport assumptions, and non-custodial XMR wallet integration.
+  \item \textbf{Prototype and security analysis:} a P0 local implementation, GUI/API surface, threat model, and honest limitation analysis distinguishing implemented controls from planned controls.
+\end{enumerate}
 
-\textbf{Research questions.}
-\begin{itemize}[leftmargin=*]
-  \item RQ1: Can a marketplace provide escrow without a trusted custodian?
-  \item RQ2: Can buyer/seller metadata stay private over Tor+Monero while keeping abuse manageable?
-  \item RQ3: Can reputation resist Sybil attacks without real-world identity?
-  \item RQ4: Can Web3 add verifiable integrity/identity without breaking Monero/Tor privacy?
-  \item RQ5: Can the architecture remain crypto-agile under post-quantum migration pressure?
-\end{itemize}
+\section{Background and Related Work}
+\subsection{dweb as a P2P Substrate}
+dweb provides the local and P2P runtime context for CAET-QC \cite{dweb}. Its relevant properties are local-first operation, peer-addressable services, user-controlled domain bindings, and an extensible web/API surface. These properties make it suitable for a marketplace module where users should retain control over identity, data, and runtime. In this work, dweb is the system substrate; CAET-QC is the research contribution layered on top of it.
 
-\section{Reuse of Existing dweb Primitives}
-dweb-bazaar is designed as a module, not a rewrite. Table~\ref{tab:reuse} maps existing dweb primitives to marketplace functions.
+\subsection{Decentralized Marketplaces}
+OpenBazaar demonstrated that decentralized listing and trade flows are possible, but also exposed usability and operational challenges for mainstream adoption \cite{openbazaar}. RetoSwap shows a contemporary privacy-focused Monero P2P exchange direction, with stronger payment privacy assumptions than transparent-chain marketplaces \cite{retoswap}. These systems motivate decentralized trade, but they do not make crypto-agile escrow evidence transcripts the primary research artifact. CAET-QC focuses on that missing evidence layer: how escrow events are represented, signed, linked, verified, and migrated.
 
-\begin{table}[H]
-\centering
-\caption{dweb primitives reused by dweb-bazaar.}
-\label{tab:reuse}
-\footnotesize
-\begin{tabular}{L{1.7in}L{2.2in}L{2.2in}}
-\toprule
-\textbf{dweb primitive} & \textbf{Current capability} & \textbf{dweb-bazaar use} \\
-\midrule
-Identity/peers & Peer IDs, discovery (multicast/file/relay signaling), persistent peers & Seller/buyer/arbiter identity; signed messages \\
-\texttt{.dweb} domains & Register/resolve/publish, cross-peer resolution & Human-readable shop endpoint (\texttt{shopname.dweb}) \\
-Publish flow & One-click publish, tiered domains & Publish shop/listing bundle \\
-File share & Built-in P2P file transfer/browser & Deliver digital goods and encrypted media \\
-Tor toggle & Tor daemon control, SOCKS5 probe, auto p2p-anonymous & Tor mode for marketplace traffic/onion services \\
-Relay & WebSocket+HTTP polling fallback & Hardened signaling/fallback transport \\
-Service management & Start/stop services, logs, local ports & Run bazaar API, \texttt{monero-wallet-rpc}, helpers \\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Monero Escrow and Transport Privacy}
+Monero multisignature wallets support shared control over funds and are a natural primitive for non-custodial escrow \cite{monero-multisig,monero-rpc}. dweb-bazaar adopts a 2-of-3 model (buyer, seller, arbiter) as the target escrow policy: normal completion requires buyer and seller, while disputes require arbiter participation with one party. Tor provides transport anonymity and onion service reachability for hidden services \cite{tor,onionservices}. In our design, Tor is a transport/privacy layer, not a custody or evidence-integrity layer.
 
-\section{System Architecture}
-Figure~\ref{fig:arch} shows the layered design. dweb-bazaar keeps dweb as the host/runtime/network base and adds marketplace-specific services.
+\subsection{Post-Quantum Migration}
+Shor's algorithm threatens widely deployed public-key systems based on integer factorization and discrete logarithms \cite{shor}. Grover's algorithm provides quadratic speedup for brute-force search, affecting symmetric security margins but not breaking AES-256 or SHA-256 in the same catastrophic way \cite{grover}. NIST's PQC process has selected and standardized ML-KEM for key establishment and ML-DSA/SLH-DSA for digital signatures \cite{nist-pqc,nist-fips203,nist-fips204,nist-fips205}. For marketplace evidence, the practical implication is not immediate collapse but migration pressure: signatures and key formats must be replaceable, and evidence must remain interpretable across algorithm transitions.
+
+\subsection{Gap}
+The gap addressed by CAET-QC is the absence of a lightweight, marketplace-specific, crypto-agile escrow transcript that: (a) records escrow events as tamper-evident evidence; (b) supports multiple signatures and algorithm identifiers; (c) enables hybrid PQ canaries; and (d) avoids placing sensitive commercial or identity data on-chain.
+
+\section{System Overview: dweb-bazaar}
+dweb-bazaar is the reference system used to evaluate CAET-QC. It is a module inside dweb, not a separate centralized marketplace service. The design goal is to preserve the local-first and P2P properties of dweb while adding commerce-specific workflows.
+
+\subsection{Actors and Assets}
+The primary actors are a buyer, seller, and arbiter. Assets are lawful digital goods/services (files, datasets, access credentials, or service deliverables) with metadata stored as signed listings. Payment is designed around Monero (XMR) because it provides private settlement properties aligned with the threat model \cite{monero-research}. The payment rail is abstracted behind an adapter boundary; CAET-QC records evidence independently of the underlying settlement asset.
+
+\subsection{Architecture}
+Figure~\ref{fig:arch} shows the system architecture. The UI layer exposes a \emph{My dweb store} view and an XMR wallet integration view. The service layer provides bazaar APIs, escrow state handling, Monero adapter scaffolding, and CAET-QC transcript operations. dweb core provides identity, routing, domain, and P2P services. The transport layer is designed for Tor-first operation. Optional L2 anchoring is limited to hash commitments and is never used for secrets or personal data.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{images/fig1-architecture.png}
-\caption{dweb-bazaar architecture layered on existing dweb primitives.}
+\caption{dweb-bazaar architecture on the dweb substrate. CAET-QC provides the evidence layer across listing, order, escrow, and delivery events.}
 \label{fig:arch}
 \end{figure}
 
-\subsection{Transport: Tor-first}
-Tor carries TCP only; QUIC/WebRTC use UDP and can leak identity \cite{tor,onionservices}. Therefore:
-\begin{itemize}[leftmargin=*]
-  \item \textbf{Tor mode (default):} all marketplace API/relay/signaling connections use SOCKS5; shop may be published as an onion service; WebRTC/STUN/UDP disabled; clearnet fallback off by default.
-  \item \textbf{Direct mode:} faster but IP-visible; explicitly labeled non-private.
-  \item \textbf{Enforcement:} server-side policy, not UI-only. Tor mode blocks P2P-visible/UDP paths and exposes status/leak-check endpoints.
-  \item \textbf{Relay hardening:} ed25519-signed messages, peer auth, nonce/timestamp anti-replay, hashcash/rate limits, metadata minimization, self-hosted allowlist.
-\end{itemize}
-
-\subsection{Order and Escrow Protocol}
-Figure~\ref{fig:escrow} summarizes the escrowed order flow.
-\begin{enumerate}[leftmargin=*]
-  \item \textbf{Publish:} seller signs a listing pack (title, description/media hashes, price XMR, delivery method, \texttt{.dweb}/onion endpoint, escrow terms).
-  \item \textbf{Discover:} buyer resolves \texttt{.dweb} / topic index, verifies signature, checks local reputation.
-  \item \textbf{Order:} buyer sends signed order request (order id, listing hash, buyer pubkey, encrypted delivery handle).
-  \item \textbf{Escrow setup:} buyer, seller, and selected arbiter create a 2-of-3 multisig wallet; exchange multisig info via signed messages.
-  \item \textbf{Fund:} buyer funds the escrow address (fresh subaddress/account context); seller monitors confirmations via view/watch wallet.
-  \item \textbf{Deliver:} seller delivers encrypted digital good after required confirmations.
-  \item \textbf{Release/dispute/timeout:} buyer+seller co-sign release; arbiter+winner co-sign dispute outcome; timeout follows policy.
-  \item \textbf{Receipt/review:} buyer may post a review referencing payment/escrow proof (no raw secrets).
-\end{enumerate}
+\subsection{Escrow Workflow}
+The target escrow workflow is a 2-of-3 Monero multisig state machine (Figure~\ref{fig:escrow}). A seller publishes a signed listing; a buyer creates an order; the parties initialize multisig; the buyer funds escrow; the seller delivers encrypted goods and a receipt hash; and settlement follows either a normal 2-of-3 release or an arbiter-mediated dispute path. Each state transition emits a CAET-QC event.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{images/fig2-escrow-flow.png}
-\caption{Escrowed order flow with mandatory 2-of-3 Monero multisig option.}
+\caption{Escrow workflow as a state machine. Every transition is recorded as a CAET-QC event, creating an auditable trail from listing to release or dispute.}
 \label{fig:escrow}
 \end{figure}
 
-\section{Escrow Design (MVP Must-Have)}
-\subsection{Option comparison}
-\begin{table}[H]
-\centering
-\caption{Escrow options considered for dweb-bazaar MVP.}
-\label{tab:escrow}
-\footnotesize
-\begin{tabular}{L{1.8in}L{0.7in}L{0.8in}L{0.8in}L{2.0in}}
-\toprule
-\textbf{Method} & \textbf{Privacy} & \textbf{Non-custodial} & \textbf{MVP practicality} & \textbf{Verdict} \\
-\midrule
-2-of-3 Monero multisig (buyer/seller/arbiter) & High & Yes & Medium & \textbf{Primary MVP escrow} \\
-2-of-2 Monero multisig & High & Yes & Low--Medium & Deadlock on dispute; insufficient alone \\
-Custodial escrow/platform hold & Varies & No & High & Reject (custody/exit scam) \\
-EVM smart-contract escrow (USDC/ETH) & Low (public) & Yes & High & Optional alternate rail only; not XMR escrow \\
-Atomic swap/HTLC (XMR$\leftrightarrow$EVM/BTC) & Medium & Yes & Low & Research phase, not MVP \\
-Human mediation, no on-chain lock & N/A & N/A & High & Dispute process, not escrow \\
-\bottomrule
-\end{tabular}
-\end{table}
+\section{CAET-QC: Crypto-Agile Escrow Transcript with Quantum Canaries}
+CAET-QC is the primary contribution of this work. It provides a verifiable evidence layer for P2P escrow without requiring a trusted marketplace database.
 
-\subsection{Recommended MVP method}
-\textbf{Primary (XMR-native): 2-of-3 Monero multisig escrow.} Roles: buyer (key 1), seller (key 2), arbiter (key 3); any 2 signatures release funds \cite{monero-multisig,monero-rpc}. dweb-bazaar coordinates the workflow but never holds funds.
+\subsection{Design Goals}
+The transcript is designed to satisfy six properties:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Tamper evidence:} modifying any prior event breaks hash-chain verification.
+  \item \textbf{Authenticity:} events are signed by identified keys and algorithms.
+  \item \textbf{Crypto-agility:} hash and signature algorithms are explicit fields, not implicit assumptions.
+  \item \textbf{Migration readiness:} events can carry multiple signatures, including PQ canaries.
+  \item \textbf{Minimal disclosure:} sensitive payloads can be referenced by hash; no PII/secrets are required on-chain.
+  \item \textbf{Local verifiability:} any participant can verify the transcript from local data.
+\end{enumerate}
 
-\textbf{Implementation components:}
+\subsection{Event Structure}
+For event index $i \geq 1$, CAET-QC defines a canonical event envelope:
+\begin{equation}
+E_i = \langle v, \tau, t_i, n_i, p_i, h(p_i), h(E_{i-1}), \alpha_h, \alpha_s, k_i, \Sigma_i, m_i \rangle,
+\end{equation}
+where $v$ is the schema version, $\tau$ is event type, $t_i$ is timestamp, $n_i$ is a nonce, $p_i$ is payload, $h(\cdot)$ is the selected hash function, $\alpha_h$ is the hash algorithm identifier, $\alpha_s$ is the primary signature algorithm identifier, $k_i$ is key identifier, $\Sigma_i$ is a set of signatures, and $m_i$ is optional metadata (e.g., canary policy). The genesis event uses $h(E_0)=\texttt{null}$.
+
+The signature set is:
+\begin{equation}
+\Sigma_i = \{(a_j, k_j, \sigma_j) \mid j=1,\ldots,m\},
+\end{equation}
+allowing classical and PQ signatures over the same canonical event digest. A minimal JSON example is shown below:
+
+\begin{lstlisting}
+{
+  "schema_version": "caet-qc/0.1",
+  "type": "ESCROW_FUNDED",
+  "created_at": "2026-05-13T12:00:00Z",
+  "nonce": "...",
+  "payload": {"order_id": "...", "tx_hash": "...", "amount_xmr": "..."},
+  "payload_hash": "sha256:...",
+  "prev_hash": "sha256:...",
+  "hash_alg": "sha256",
+  "sig_alg": "ed25519",
+  "key_id": "seller-key-01",
+  "signatures": [
+    {"alg": "ed25519", "key_id": "seller-key-01", "sig": "base64..."},
+    {"alg": "ml-dsa-65", "key_id": "seller-pq-01", "sig": "base64..."} 
+  ]
+}
+\end{lstlisting}
+
+\subsection{Canonicalization and Hash Chain}
+CAET-QC computes $h(p_i)$ over a deterministic canonical serialization of the payload. The event hash is computed over the canonical envelope fields excluding mutable transport metadata. The chain rule is:
+\begin{equation}
+\mathrm{valid}(E_1,\ldots,E_n) \iff \bigwedge_{i=1}^{n} \left(\mathrm{hashOk}(E_i) \land \mathrm{prevOk}(E_i,E_{i-1}) \land \mathrm{sigOk}(E_i)\right).
+\end{equation}
+This makes event omission, reordering, or payload modification detectable. The implementation uses deterministic JSON serialization and supports SHA-256, SHA-512, and SHA3-512 identifiers for agility \cite{nist-pqc}. For interoperability hardening, a strict canonicalization profile (e.g., JSON Canonicalization Scheme) is a planned production requirement.
+
+\subsection{Quantum Canaries}
+A quantum canary is an additional PQ signature attached to selected events before PQ verification is mandatory. The policy is:
 \begin{itemize}[leftmargin=*]
-  \item Escrow wizard/state machine: \texttt{DRAFT $\rightarrow$ MULTISIG\_SETUP $\rightarrow$ FUNDED $\rightarrow$ DELIVERED $\rightarrow$ RELEASED/DISPUTED/REFUNDED}.
-  \item RPC adapter: \texttt{prepare\_multisig}, \texttt{make\_multisig}, \texttt{exchange\_multisig\_keys}, \texttt{export/import\_multisig\_info}, \texttt{sign\_multisig}, \texttt{submit\_multisig}.
-  \item Arbiter registry: signed arbiter profiles (dweb identity, onion endpoint, fee, terms, pubkey), selected by counterparties.
-  \item Dispute package: signed order, listing hash, delivery proof/hash, transcript hash, timestamps; encrypted to arbiter.
-  \item Small-value fallback: staged payment with explicit risk warning; full escrow remains available.
+  \item \textbf{P0 (now):} accept classical signature (Ed25519) where configured; record \texttt{sig\_alg} and \texttt{key\_id}; support canary slots.
+  \item \textbf{P1 (hybrid):} attach Ed25519 + ML-DSA canary for high-value transitions (funded, delivered, release, dispute resolution) \cite{nist-fips204}.
+  \item \textbf{P2 (policy migration):} require hybrid verification for escrow-critical events after trigger conditions.
+  \item \textbf{P3 (PQ-default):} allow PQ-primary policies, with SLH-DSA available as a conservative hash-based fallback where appropriate \cite{nist-fips205}.
 \end{itemize}
-
-\textbf{Honest limits.} Monero multisig is interactive and UX-fragile; timeout/refund is policy+co-signing (not Bitcoin script timelock); arbiter collusion is possible; use stagenet before mainnet \cite{monero-multisig}.
-
-\section{Wallet Integration (Phase A) and Security Rules}
-\subsection{Phase A (recommended now)}
-\begin{itemize}[leftmargin=*]
-  \item \textbf{No embedded seed custody by default.} Integrate local/external \texttt{monero-wallet-rpc}.
-  \item \textbf{Modes:} (1) view-only watch wallet (default seller mode); (2) local managed \texttt{monero-wallet-rpc}; (3) external wallet/RPC.
-  \item \textbf{Order binding:} fresh subaddress per order; confirmation policy by value (e.g., 1/10 confirmations).
-\end{itemize}
-
-\subsection{Security rules}
-\begin{itemize}[leftmargin=*]
-  \item Never store seed/private spend key plaintext; vault uses Argon2id + AES-256-GCM \cite{rfc9106,aesgcm}.
-  \item RPC bound to localhost, authenticated, random per-session token.
-  \item View-only default for seller payment detection; spend requires explicit unlock.
-  \item No remote clearnet node by default in Tor mode; prefer local/onion node and warn on metadata leakage.
-  \item Seed backup shown once with offline confirmation; auto-lock; stagenet/testnet toggle; signed local audit log.
-  \item Route remote-node traffic over SOCKS in Tor mode.
-\end{itemize}
-
-\section{Web3 for Improved Security (Integrity-Focused)}
-Web3 is used for \textbf{integrity, identity, and attestations}, not privacy \cite{eip712}. Public chains can expose metadata; therefore:
-\begin{itemize}[leftmargin=*]
-  \item EIP-712 signatures for listings/orders/receipts/dispute decisions (optional alongside ed25519).
-  \item Optional low-cost L2 hash/attestation anchors for shop profile/catalog/receipt hashes (no PII, no funds).
-  \item Optional EVM escrow rail for stablecoin/ETH buyers (public, auditable, alternate rail).
-  \item \textbf{Prohibited:} no XMR secrets, buyer addresses, delivery details, or PII on-chain; no XMR bridge for escrow.
-\end{itemize}
-
-\section{Threat Model Summary}
-\label{sec:threat}
-Figure~\ref{fig:threat} summarizes assets, adversaries, and controls.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{images/fig3-threat-model.png}
-\caption{Threat-model summary for dweb-bazaar.}
-\label{fig:threat}
-\end{figure}
-
-\begin{table}[H]
-\centering
-\caption{Threats, mitigations, and residual risks.}
-\label{tab:threats}
-\footnotesize
-\begin{tabular}{L{1.5in}L{2.4in}L{2.1in}}
-\toprule
-\textbf{Threat} & \textbf{Mitigation} & \textbf{Residual risk} \\
-\midrule
-IP leak (DNS/WebRTC/UDP) & Tor-only mode disables UDP/WebRTC/STUN; SOCKS enforced; leak test & Misconfiguration/user override \\
-Payment linkage/address reuse & Fresh subaddress per order; no reuse & Chain analysis limits; remote node metadata \\
-Non-delivery fraud & 2-of-3 multisig escrow + signed evidence + timeout policy & Multisig UX; arbiter collusion \\
-Operator exit scam & No operator, no custody & None at protocol level \\
-Fake reviews/Sybil & Reviews require payment/escrow proof; local weighting & Wash trading possible \\
-Spam/flooding & Hashcash, rate limits, signed packs, blocklists & Resourceful attacker \\
-Forged/tampered packs & Content hash + ed25519/EIP-712 signatures & Key compromise \\
-Seed/key theft & Encrypted vault, localhost RPC auth, auto-lock, view-only default & Endpoint malware \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Quantum-Decryption Relevance and Crypto-Agility}
-\subsection{Honest framing}
-Quantum concern is a credible long-term migration risk, not proof of active mass decryption. Market bearishness is multi-causal. A future CRQC running Shor's algorithm would threaten discrete-log/factoring public-key systems (ECDSA/secp256k1, Ed25519, RSA/DH) \cite{shor,nist-pqc}. Grover's algorithm gives quadratic speedup against symmetric/hash primitives; AES-256 retains a strong margin \cite{grover,nist-pqc}.
-
-\subsection{Component exposure and posture}
-\begin{table}[H]
-\centering
-\caption{Quantum-risk posture by component.}
-\label{tab:quantum}
-\footnotesize
-\begin{tabular}{L{1.4in}L{1.8in}L{1.2in}L{1.7in}}
-\toprule
-\textbf{Component} & \textbf{Current assumption} & \textbf{Quantum risk} & \textbf{Posture} \\
-\midrule
-XMR (Monero) & Monero key/signature primitives; private settlement & High long-term (Shor) & Fresh subaddresses, no reuse, track Monero upgrades, crypto-agility \\
-EVM rail (optional) & secp256k1 ECDSA signatures & High for exposed keys & Optional only, no on-chain secrets/PII, migrate to PQ/hybrid \\
-dweb identity/signatures & ed25519 & High long-term & Versioned signature schemes; hybrid/PQC migration \\
-Tor transport & Tor onion/circuit crypto & Medium/High long-term & Use latest Tor; adopt PQ/hybrid KEM when available \\
-Vault encryption & Argon2id + AES-256-GCM & Lower (Grover) & Keep AES-256; rotate secrets \\
-Hash anchors & SHA-256/512 & Medium (Grover) & Hash-agility (SHA-3/BLAKE3/longer outputs) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Realistic role}
-dweb-bazaar can play a \textbf{supporting resilience role}: crypto-agile protocol formats; reduced public attack surface (no custodial honeypot, no on-chain secrets); defense-in-depth (Tor + local vault + signed off-chain records); minimal key/address exposure; off-chain verified commerce; optional isolated EVM rail; and migration-ready transport. It \textbf{does not} make Monero/Bitcoin/EVM quantum-safe, does not protect already-exposed public keys, and is not a new quantum-proof coin.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{images/fig4-quantum-roadmap.png}
-\caption{Crypto-agility and post-quantum migration roadmap.}
-\label{fig:pq}
-\end{figure}
-
-\section{P0 Implementation Status and Novel CAET-QC Concept}
-\subsection{P0 implemented (branch \texttt{dweb-bazaar})}
-The repository now includes P0 scaffold code: \texttt{services/bazaar/crypto-agility.cjs} (canonical hashing, algorithm-agile envelopes, ed25519 verification hook, PQ signature slots), \texttt{services/bazaar/escrow-state-machine.cjs} (hash-chained escrow transition events), \texttt{services/bazaar/monero-rpc-adapter.cjs} (localhost/auth/SOCKS/timeout guardrails), and updated \texttt{server/api-bazaar.cjs} endpoints exposing envelope and transcript data.
-
-\subsection{CAET-QC (novel concept)}
-We propose \textbf{CAET-QC} (Crypto-Agile Escrow Transcript with Quantum Canaries): an append-only, hash-chained escrow event log where every transition carries \texttt{schema\_version}, \texttt{payload\_hash}, \texttt{prev\_hash}, \texttt{sig\_alg}, \texttt{key\_id}, and one or more signatures. High-value events carry hybrid classical+PQ ``quantum canary'' signatures (e.g., Ed25519 + ML-DSA). Verification policy migrates from classical-accepted to hybrid-required when PQ rollout/trigger conditions are met. Only hash anchors (no PII/secrets) may be optionally published.
+This gives operators a measurable migration path: canary verification success rate, key-rotation readiness, and transcript re-verification can be tested before hard cutover.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{images/fig5-caet-qc.png}
-\caption{CAET-QC: hash-chained escrow transcript with hybrid quantum-canary signatures.}
-\label{fig:caet}
+\caption{CAET-QC transcript model. Events are hash-linked and signed; high-value events may carry hybrid PQ canary signatures. Verification policy can evolve without changing the transcript structure.}
+\label{fig:caetqc}
 \end{figure}
 
-\subsection{Why this improves quantum resilience}
-CAET-QC does not make XMR/EVM quantum-safe; it makes marketplace evidence and control messages migration-ready. If classical signatures become deprecated, transcripts can be re-signed/verified under hybrid policy and anchored by hash commitments.
+\subsection{Anchoring and Disclosure Control}
+CAET-QC supports optional external anchoring of transcript hashes or Merkle roots. Anchors commit only to commitments (hashes/manifests), never to raw payloads, PII, wallet secrets, or delivery plaintext. This preserves auditability while minimizing disclosure. Public-chain anchoring is treated as optional integrity evidence, not as the primary trust root.
 
-\section{Prototype GUI and XMR Wallet Integration}
-The v0.4 prototype exposes a merged \emph{My dweb store} view with demo products and XMR price tags, plus an XMR Wallet integration view. The wallet view is intentionally status-only: it confirms local Monero binary detection and integration policy (non-custodial, view-only default, fresh subaddress per order, 2-of-3 multisig planned, Tor SOCKS planned, CAET-QC enabled) without exposing secrets.
+\section{Security and Threat Model}
+Figure~\ref{fig:threat} summarizes the threat model. The design assumes honest cryptographic primitives, untrusted networks, potentially malicious peers, and the possibility of future cryptographic migration.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\linewidth]{images/fig6-store-gui.png}
-\caption{My dweb store GUI (demo products with XMR price tags, CAET-QC/security posture).}
+\includegraphics[width=\linewidth]{images/fig3-threat-model.png}
+\caption{Threat model and mitigations. CAET-QC addresses evidence tampering and crypto-agility; network and payment privacy rely on Tor and XMR design choices; endpoint compromise remains out of scope.}
+\label{fig:threat}
+\end{figure}
+
+\subsection{Threats Considered}
+\begin{table}[H]
+\centering
+\small
+\caption{Threats, mitigations, and residual risk.}
+\label{tab:threats}
+\begin{tabular}{@{}L{2.7cm}L{3.8cm}L{4.5cm}L{3.2cm}@{}}
+\toprule
+\textbf{Threat} & \textbf{Risk} & \textbf{Mitigation} & \textbf{Residual risk} \\
+\midrule
+Network observer & IP/traffic metadata leakage & Tor-first transport, onion services, no UDP/WebRTC in Tor mode & Endpoint compromise, global correlation \\
+Malicious peer & Forged listings/orders/receipts & Signed envelopes, key IDs, canonical hashing, verification hooks & Key theft, weak key management \\
+Escrow fraud & Non-delivery or false payment claim & 2-of-3 multisig policy, confirmation checks, CAET-QC evidence, dispute path & Arbiter collusion, user error \\
+Transcript tampering & Edited or reordered history & Hash-chained append-only transcript, previous-hash rule & Lost local copies without replication/anchors \\
+Key compromise & Unauthorized signatures & Key rotation, scoped keys, view-only wallet defaults, no seed in app & Device/OS compromise \\
+Cryptographic migration / quantum risk & Future signature weakness or policy change & Crypto-agile fields, PQ canary slots, hybrid verification policy & Underlying chain/protocol migration outside app control \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Security Properties}
+CAET-QC provides the following evidence-layer properties under standard assumptions:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Append-only detectability:} any post-hoc modification of a committed event invalidates subsequent hash links.
+  \item \textbf{Event authenticity:} a valid signature binds an event digest to a declared key and algorithm.
+  \item \textbf{Algorithm explicitness:} verifiers do not infer cryptographic meaning from context; they read \texttt{hash\_alg} and signature algorithm fields.
+  \item \textbf{Graceful migration:} hybrid signatures permit old and new verifiers to coexist during a policy window.
+\end{itemize}
+
+\subsection{Out of Scope}
+CAET-QC does not protect against compromised endpoints, malware, physical coercion, or a fully deanonymizing global adversary. It also does not make Monero, EVM chains, or transport protocols quantum-safe. It reduces evidence fragility and migration cost.
+
+\section{Implementation}
+\subsection{Prototype Scope}
+The prototype is implemented as a dweb module (`dweb-bazaar`) in the CAET-QC repository \cite{caetqc}. The implementation is intentionally a P0 scaffold: it exposes real local API/GUI behavior and tested transcript logic, while marking Monero multisig RPC and Tor enforcement as planned/incomplete.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Implementation status of major components.}
+\label{tab:impl}
+\begin{tabular}{@{}L{3.6cm}L{2.3cm}L{7.8cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Status} & \textbf{Evidence} \\
+\midrule
+dweb-bazaar module/API & Implemented (P0) & \texttt{/api/bazaar/status}, listings/orders/transitions endpoints \\
+CAET-QC envelope + hash chain & Implemented & \texttt{services/bazaar/crypto-agility.cjs}, \texttt{escrow-state-machine.cjs} \\
+Ed25519 signature hook & Implemented (hook) & Algorithm-agile signature verification path; key management externalized \\
+PQ canary slots/policy & Implemented (schema/policy) & \texttt{signatures[]} accepts multiple algorithm IDs; PQ verification placeholder by design \\
+Monero wallet detection & Implemented & \texttt{/api/wallet/status}, local binary detection (CLI/RPC) \\
+Monero wallet RPC connect test & Implemented (local) & \texttt{/api/wallet/connect-test}; localhost-only, no secrets stored \\
+2-of-3 Monero multisig flow & Scaffolded & Adapter/state model present; real multisig RPC orchestration pending \\
+Tor-first transport enforcement & Planned & Design and config intent documented; runtime enforcement not complete \\
+Optional L2 hash anchoring & Planned & Hash-only commitment model defined; no chain writes in P0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{GUI and Local Integration}
+The prototype provides a merged \emph{My dweb store} view (Figure~\ref{fig:storegui}) with demo product listings, XMR price tags, escrow/security posture messaging, and CAET-QC terminology. The \emph{XMR Wallet Integration} view (Figure~\ref{fig:walletgui}) reports local Monero binary detection and performs a localhost-only RPC connect test. The wallet UI is non-custodial and status-oriented: it does not request or store seed phrases, spend keys, or remote node credentials.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{images/fig6-store-gui.png}
+\caption{Prototype store GUI on dweb. Demo listings expose XMR pricing and security posture; the interface is a local P0 scaffold for the CAET-QC workflow.}
 \label{fig:storegui}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\linewidth]{images/fig7-wallet-gui.png}
-\caption{XMR Wallet integration GUI (local Monero detection; no secrets exposed).}
+\includegraphics[width=0.96\linewidth]{images/fig7-wallet-gui.png}
+\caption{XMR wallet integration view. The system detects local Monero binaries and supports a localhost-only RPC connect test without storing secrets.}
 \label{fig:walletgui}
 \end{figure}
 
-\section{Evaluation Plan}
-The prototype should be evaluated on Monero stagenet with 20--50 containerized nodes and Tor in loop: order completion; multisig setup success; dispute/timeout correctness; Tor-vs-direct latency; confirmation delay; packet-capture leak checks; address-reuse audit; spam/forgery/Sybil/collusion simulations; and trust-assumption comparison against centralized/federated baselines \cite{openbazaar,retoswap}.
+\subsection{Quantum-Resilience Roadmap}
+The migration roadmap (Figure~\ref{fig:roadmap}) is intentionally conservative. It treats post-quantum readiness as an engineering control plane: inventory, agility, hybrid canaries, and policy triggers.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/fig4-quantum-roadmap.png}
+\caption{Quantum-resilience roadmap. CAET-QC supports phased migration: classical baseline, hybrid PQ canaries, policy-enforced hybrid verification, and PQ-default policies where ecosystems permit.}
+\label{fig:roadmap}
+\end{figure}
+
+\section{Evaluation}
+\subsection{Evaluation Method}
+Because the contribution is an evidence-layer architecture and a P0 prototype, evaluation is split into implemented checks and planned system experiments. This avoids claiming performance or security results that were not measured.
+
+\subsection{Implemented Checks}
+Table~\ref{tab:eval} reports the checks executed in the local prototype environment.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Implemented prototype checks (P0).}
+\label{tab:eval}
+\begin{tabular}{@{}L{4.2cm}L{4.0cm}L{5.5cm}@{}}
+\toprule
+\textbf{Check} & \textbf{Method} & \textbf{Result} \\
+\midrule
+CAET-QC module loading & Node.js load/invocation of crypto-agility and escrow-state-machine modules & Pass: modules load and produce transcript structures \\
+API availability & Local HTTP requests to \texttt{/api/bazaar/status} and \texttt{/api/wallet/status} & Pass: endpoints return expected JSON status \\
+Wallet integration safety & Local status/connect-test with no stored credentials & Pass: localhost-only policy; no seed/spend-key exposure in UI/API \\
+GUI rendering & Local dweb run and screenshot capture of store/wallet views & Pass: store and wallet views render (Figs.~\ref{fig:storegui}--\ref{fig:walletgui}) \\
+Repository reproducibility & Public source/docs/screenshots/paper committed & Pass: CAET-QC repository contains code, README, screenshots, and paper source \cite{caetqc} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Planned System Evaluation}
+A full evaluation should be run on Monero stagenet with 20--50 containerized nodes and Tor routing. The planned metrics are:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Escrow correctness:} successful 2-of-3 completion rate; dispute/timeout resolution correctness.
+  \item \textbf{Transcript integrity:} detection rate for tampered, reordered, or missing transcript events.
+  \item \textbf{Crypto-agility/migration:} verification success across classical-only, hybrid-canary, and hybrid-required policies; key-rotation/re-signing overhead.
+  \item \textbf{Privacy/operational cost:} Tor-vs-direct latency overhead, confirmation delay, relay overhead, and packet-capture checks for metadata leaks.
+  \item \textbf{Abuse resistance:} forged listings, replay attempts, spam/Sybil pressure, and arbiter-collusion simulations.
+\end{itemize}
+
+\section{Discussion}
+\subsection{Why CAET-QC Is the Main Research Impact}
+The dweb-bazaar marketplace is useful as a system context, but the transferable contribution is CAET-QC. Many systems can implement escrow payments; fewer provide a migration-aware evidence format for escrow decisions. CAET-QC separates \emph{evidence integrity and cryptographic policy} from \emph{payment rail and UI}. This means the same transcript pattern can be applied to other P2P commerce or coordination systems where events must remain auditable across algorithm transitions.
+
+\subsection{Quantum-Resilience Claim Boundary}
+The paper makes a narrow claim: CAET-QC improves \emph{crypto-agility and evidence survivability} under cryptographic migration. It does not claim that the system is quantum-proof. A PQ signature on a transcript does not protect a classical Monero key, a compromised endpoint, or a network-layer deanonymization event. The correct framing is defense-in-depth and migration readiness.
+
+\subsection{Limitations}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Prototype maturity:} Monero multisig RPC orchestration is scaffolded but not complete.
+  \item \textbf{PQ implementation:} PQ algorithms are represented as policy/schema slots; production ML-DSA/SLH-DSA signing/verification libraries and key management are not yet integrated.
+  \item \textbf{Canonicalization hardening:} deterministic JSON serialization is used; a strict canonicalization standard profile is needed for cross-implementation interoperability.
+  \item \textbf{No live network study:} no large-scale Tor/stagenet adversarial measurement was completed in this version.
+  \item \textbf{Endpoint trust:} malware or compromised devices can subvert local signing and wallet operations.
+  \item \textbf{Arbiter trust:} 2-of-3 escrow reduces single-party fraud but does not eliminate collusion.
+\end{itemize}
+
+\subsection{Ethics and Scope}
+The prototype is scoped to lawful digital goods and services. It is non-custodial and avoids collecting identity/payment secrets in the application layer. Any deployment should include abuse reporting, jurisdiction-aware policy, and security review before production use.
+
+\section{Reproducibility}
+The prototype source, GUI screenshots, and paper source are available in the CAET-QC repository \cite{caetqc}. The local run path used for the P0 prototype is:
+\begin{lstlisting}
+npm install
+npx vite build
+PORT=49737 RELAY_PORT=49736 TCP_PORT=49738 node server/index.cjs
+# UI: http://localhost:49737
+# APIs: /api/bazaar/status, /api/wallet/status
+\end{lstlisting}
+The paper was compiled with Tectonic. Figures were generated as publication-style diagrams and GUI screenshots from the running prototype.
 
 \section{Conclusion}
-dweb-bazaar extends dweb from P2P hosting into privacy-preserving P2P commerce. The MVP centers on non-custodial XMR payments with mandatory 2-of-3 multisig escrow, Tor-first transport, and narrow Web3 integrity anchors. Its quantum-decryption relevance is pragmatic: crypto-agility and exposure reduction, not overstated quantum-proof claims.
+This paper introduced CAET-QC, a Crypto-Agile Escrow Transcript with Quantum Canaries, and instantiated it in dweb-bazaar on the dweb P2P hosting substrate. The central idea is to treat escrow evidence as a versioned, hash-chained, algorithm-agile transcript whose verification policy can evolve. Quantum canaries provide a practical path from classical signatures to hybrid post-quantum verification for high-value marketplace events. The prototype demonstrates local feasibility of the transcript model, non-custodial XMR integration posture, and store/wallet GUI surfaces. The remaining work is operational: complete multisig RPC flows, enforce Tor-only transport, integrate production PQ signing libraries, and evaluate the system under adversarial stagenet conditions.
 
 \begin{thebibliography}{99}
 
 \bibitem{dweb}
 M. A. Javed, ``dweb: P2P Self Domain Hosting OS,'' GitHub repository, 2026. [Online]. Available: \url{https://github.com/Awaiswilll/dweb}
+
+\bibitem{caetqc}
+M. A. Javed, ``CAET-QC: Crypto-Agile Escrow Transcript with Quantum Canaries,'' GitHub repository, 2026. [Online]. Available: \url{https://github.com/Awaiswilll/CAET-QC}
 
 \bibitem{monero-multisig}
 Monero Project, ``Multisignature,'' Monero Docs. [Online]. Available: \url{https://docs.getmonero.org/multisignature/}
@@ -291,20 +347,20 @@ Monero Project, ``Multisignature,'' Monero Docs. [Online]. Available: \url{https
 \bibitem{monero-rpc}
 Monero Project, ``Wallet RPC Reference,'' Monero Docs. [Online]. Available: \url{https://docs.getmonero.org/rpc-library/wallet-rpc/}
 
+\bibitem{monero-research}
+Monero Research Lab, ``Research Lab Papers and Notes.'' [Online]. Available: \url{https://www.getmonero.org/resources/research-lab/}
+
 \bibitem{tor}
 The Tor Project, ``Tor Project: Anonymity Online.'' [Online]. Available: \url{https://www.torproject.org/}
 
 \bibitem{onionservices}
 The Tor Project, ``Onion Services Overview.'' [Online]. Available: \url{https://community.torproject.org/onion-services/overview/}
 
-\bibitem{eip712}
-Ethereum, ``EIP-712: Typed structured data hashing and signing,'' 2017. [Online]. Available: \url{https://eips.ethereum.org/EIPS/eip-712}
-
 \bibitem{rfc9106}
 A. Biryukov, D. Dinu, D. Khovratovich, and S. Josefsson, ``Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications,'' RFC 9106, IETF, 2021.
 
-\bibitem{aesgcm}
-M. Dworkin, ``Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC,'' NIST SP 800-38D, 2007.
+\bibitem{rfc8785}
+A. Rundgren, B. Jordan, and S. Erdtman, ``JSON Canonicalization Scheme (JCS),'' RFC 8785, IETF, 2020.
 
 \bibitem{shor}
 P. W. Shor, ``Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer,'' \textit{SIAM J. Comput.}, vol. 26, no. 5, pp. 1484--1509, 1997.
@@ -315,15 +371,6 @@ L. K. Grover, ``A Fast Quantum Mechanical Algorithm for Database Search,'' in \t
 \bibitem{nist-pqc}
 NIST, ``Post-Quantum Cryptography Standardization,'' National Institute of Standards and Technology. [Online]. Available: \url{https://csrc.nist.gov/projects/post-quantum-cryptography}
 
-\bibitem{openbazaar}
-OpenBazaar Project, ``OpenBazaar Documentation/Archive,'' (historical P2P marketplace reference). [Online]. Available: \url{https://github.com/OpenBazaar}
-
-\bibitem{retoswap}
-RetoSwap, ``RetoSwap: Privacy-focused P2P Monero exchange,'' (contemporary reference). [Online]. Available: \url{https://retoswap.com/}
-
-\bibitem{monero-research}
-Monero Research Lab, ``Research Lab Papers and Notes.'' [Online]. Available: \url{https://www.getmonero.org/resources/research-lab/}
-
 \bibitem{nist-fips203}
 NIST, ``FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM),'' 2024.
 
@@ -332,6 +379,12 @@ NIST, ``FIPS 204: Module-Lattice-Based Digital Signature Standard (ML-DSA),'' 20
 
 \bibitem{nist-fips205}
 NIST, ``FIPS 205: Stateless Hash-Based Digital Signature Standard (SLH-DSA),'' 2024.
+
+\bibitem{openbazaar}
+OpenBazaar Project, ``OpenBazaar Documentation/Archive,'' GitHub repository. [Online]. Available: \url{https://github.com/OpenBazaar}
+
+\bibitem{retoswap}
+RetoSwap, ``RetoSwap: Privacy-focused P2P Monero exchange.'' [Online]. Available: \url{https://retoswap.com/}
 
 \end{thebibliography}
 
