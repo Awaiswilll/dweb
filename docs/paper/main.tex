@@ -13,11 +13,16 @@
 \usepackage{float}
 \usepackage{caption}
 \usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{tabularx}
 \usepackage{listings}
 \geometry{margin=1in}
 \hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\captionsetup{font=small,labelfont=bf,skip=8pt,justification=centering}
+\setlength{\tabcolsep}{7pt}
+\renewcommand{\arraystretch}{1.35}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
-\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible,keepspaces=true}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible,keepspaces=true,backgroundcolor=\color{black!2}}
 
 \title{CAET-QC: Crypto-Agile Escrow Transcripts with Quantum Canaries for Privacy-Preserving Peer-to-Peer Marketplaces on dweb}
 \author{Muhammad Awais Javed\\GM R\&D, Bahria Innovation (BIC), Bahria University, Islamabad, Pakistan\\\texttt{awaisjaved.bic@bahria.edu.pk}}
@@ -187,6 +192,7 @@ Figure~\ref{fig:threat} summarizes the threat model. The design assumes honest c
 \label{tab:threats}
 \begin{tabular}{@{}L{2.7cm}L{3.8cm}L{4.5cm}L{3.2cm}@{}}
 \toprule
+\rowcolor{blue!8}
 \textbf{Threat} & \textbf{Risk} & \textbf{Mitigation} & \textbf{Residual risk} \\
 \midrule
 Network observer & IP/traffic metadata leakage & Tor-first transport, onion services, no UDP/WebRTC in Tor mode & Endpoint compromise, global correlation \\
@@ -220,8 +226,9 @@ The prototype is implemented as a dweb module (`dweb-bazaar`) in the CAET-QC rep
 \small
 \caption{Implementation status of major components.}
 \label{tab:impl}
-\begin{tabular}{@{}L{3.6cm}L{2.3cm}L{7.8cm}@{}}
+\begin{tabular}{@{}L{3.8cm}L{2.4cm}L{7.5cm}@{}}
 \toprule
+\rowcolor{green!8}
 \textbf{Component} & \textbf{Status} & \textbf{Evidence} \\
 \midrule
 dweb-bazaar module/API & Implemented (P0) & \texttt{/api/bazaar/status}, listings/orders/transitions endpoints \\
@@ -242,14 +249,14 @@ The prototype provides a merged \emph{My dweb store} view (Figure~\ref{fig:store
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.96\linewidth]{images/fig6-store-gui.png}
+\fcolorbox{black!12}{black!2}{\includegraphics[width=0.93\linewidth]{images/fig6-store-gui.png}}
 \caption{Prototype store GUI on dweb. Demo listings expose XMR pricing and security posture; the interface is a local P0 scaffold for the CAET-QC workflow.}
 \label{fig:storegui}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.96\linewidth]{images/fig7-wallet-gui.png}
+\fcolorbox{black!12}{black!2}{\includegraphics[width=0.93\linewidth]{images/fig7-wallet-gui.png}}
 \caption{XMR wallet integration view. The system detects local Monero binaries and supports a localhost-only RPC connect test without storing secrets.}
 \label{fig:walletgui}
 \end{figure}
@@ -276,8 +283,9 @@ Table~\ref{tab:eval} reports the checks executed in the local prototype environm
 \small
 \caption{Implemented prototype checks (P0).}
 \label{tab:eval}
-\begin{tabular}{@{}L{4.2cm}L{4.0cm}L{5.5cm}@{}}
+\begin{tabular}{@{}L{4.3cm}L{4.0cm}L{5.4cm}@{}}
 \toprule
+\rowcolor{orange!10}
 \textbf{Check} & \textbf{Method} & \textbf{Result} \\
 \midrule
 CAET-QC module loading & Node.js load/invocation of crypto-agility and escrow-state-machine modules & Pass: modules load and produce transcript structures \\
