@@ -152,16 +152,16 @@ function registerRoutes(router) {
 
   // ── Get session state snapshot ──────────────────────────
   // Useful for reconnecting after tab switch.
-  router.get("/api/opencode/session/:id", (req, res, match) => {
-    const sessionId = match?.[1] || req.url.pathname.split("/").pop();
+  router.get(/^\/api\/opencode\/session\/([^/]+)$/, (req, res, match) => {
+    const sessionId = match?.[1];
     const session = getSession(sessionId);
     if (!session) return json(res, 404, { status: "error", error: "Session not found" });
     json(res, 200, { status: "ok", session: session.toJSON() });
   });
 
   // ── SSE stream for session ──────────────────────────────
-  router.get("/api/opencode/session-stream/:id", (req, res, match) => {
-    const sessionId = match?.[1] || req.url.pathname.split("/").pop();
+  router.get(/^\/api\/opencode\/session-stream\/([^/]+)$/, (req, res, match) => {
+    const sessionId = match?.[1];
     const session = getSession(sessionId);
     if (!session) {
       res.writeHead(404, { "Content-Type": "application/json" });
@@ -196,8 +196,8 @@ function registerRoutes(router) {
   });
 
   // ── Cancel a running session ────────────────────────────
-  router.post("/api/opencode/session/:id/cancel", (req, res, match) => {
-    const sessionId = match?.[1] || req.url.pathname.split("/").pop();
+  router.post(/^\/api\/opencode\/session\/([^/]+)\/cancel$/, (req, res, match) => {
+    const sessionId = match?.[1];
     const success = cancelSession(sessionId);
     if (!success) return json(res, 404, { status: "error", error: "Session not found" });
     json(res, 200, { status: "ok", message: "Session cancelled" });
