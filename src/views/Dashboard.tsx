@@ -226,9 +226,9 @@ function AddServiceModal({ onClose, onAdd, initialData }: {
       }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="glass" style={{ width: 520, maxWidth: "100%", padding: 0, borderRadius: "var(--radius-lg)", overflow: "hidden" }}>
+      <div className="glass" style={{ width: 520, maxWidth: "100%", padding: 0, borderRadius: "var(--radius-lg)", overflow: "hidden", maxHeight: "85vh", display: "flex", flexDirection: "column" }}>
         {/* Tab bar */}
-        <div style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,0.06)", overflowX: "auto", flexShrink: 0 }}>
           <button
             onClick={() => !isEditing && setTab("quick")}
             style={{
@@ -260,7 +260,7 @@ function AddServiceModal({ onClose, onAdd, initialData }: {
 
         {tab === "quick" ? (
           /* ── Quick Add Tab ── */
-          <div style={{ padding: 20 }}>
+          <div style={{ padding: 20, overflowY: "auto", minHeight: 0 }}>
             <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Recommended Services</h4>
             <p className="text-muted-sm" style={{ fontSize: 12, marginBottom: 14 }}>
               One-click add common services. You can configure the directory path later.
@@ -301,7 +301,7 @@ function AddServiceModal({ onClose, onAdd, initialData }: {
           </div>
         ) : (
           /* ── Custom Service Tab ── */
-          <div style={{ padding: 20 }}>
+          <div style={{ padding: 20, overflowY: "auto", minHeight: 0 }}>
             <h4 style={{ fontSize: 14, fontWeight: 600, marginBottom: 14 }}>
               {isEditing ? `Edit Service: ${initialData?.name || ""}` : "Configure Service"}
             </h4>
@@ -1049,12 +1049,12 @@ export default function Dashboard({ onOpenInBrowser }: DashboardProps) {
             <h3><Link2 size={16} /> Connect to Remote Instance</h3>
             <button className="btn btn-icon" onClick={onClose}>✕</button>
           </div>
-          <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: 12, overflowY: "auto", maxHeight: "70vh" }}>
             <p className="text-muted-sm" style={{ fontSize: 12 }}>
               Connect to another dweb instance on your network or the internet.
             </p>
 
-            <div style={{ display: "flex", gap: 8, position: "relative" }}>
+            <div style={{ display: "flex", gap: 8, position: "relative", flexWrap: "wrap", overflowX: "auto" }}>
               <button
                 className={`btn btn-sm ${mode === "direct" ? "btn-primary" : "btn-secondary"}`}
                 onClick={() => setLocalMode("direct")}
